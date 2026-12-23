@@ -17,9 +17,11 @@
   "capture": "Lägg till en anteckning",
   "pending": "Avvaktande",
   "unavailable": "Inte tillgänglig",
-  "snooze": "30′",
+  "snooze": "Påminn mig om 30 minuter",
   "start": "Börja skriva",
   "messageBanner": "Nytt meddelande",
   "releaseBanner": "Nytt kapitel eller uppdatering",
-  "noNotifications": "Inga notifikationer"
+  "noNotifications": "Inga notifikationer",
+  "taskAdd": "Lägg till en uppgift",
+  "today": "I dag"
 }

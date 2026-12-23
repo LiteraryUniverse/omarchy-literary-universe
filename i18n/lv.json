@@ -17,9 +17,11 @@
   "capture": "Pievienot piezīmi",
   "pending": "Gaida",
   "unavailable": "Nav pieejams",
-  "snooze": "30′",
+  "snooze": "Atgādināt pēc 30 minūtēm",
   "start": "Sākt rakstīt",
   "messageBanner": "Jauna ziņa",
   "releaseBanner": "Jauna nodaļa vai atjauninājums",
-  "noNotifications": "Nav paziņojumu"
+  "noNotifications": "Nav paziņojumu",
+  "taskAdd": "Pievienot uzdevumu",
+  "today": "Šodien"
 }

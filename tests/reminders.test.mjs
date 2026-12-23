@@ -34,7 +34,9 @@ test('reminders honor opt-in, daily deduplication and snooze; notification banne
     await refresh({ diary: true })
     assert.equal((await banners()).length, 1)
     assert.equal((await banners())[0].at(-1), 'Deník')
-    await run({ action: 'snooze', userId: 'alice' }, base)
+    // The panel hides the snooze button from this flag.
+    assert.equal((await refresh({})).diary.snoozed, false)
+    assert.equal((await run({ action: 'snooze', userId: 'alice' }, base)).diary.snoozed, true)
     await refresh({ diary: true })
     assert.equal((await banners()).length, 1)
     const state = await readState(stateDirectory(base)); state.snooze.until = 1

@@ -17,9 +17,11 @@
   "capture": "Pridėti pastabą",
   "pending": "Laukiama",
   "unavailable": "Neprieinama",
-  "snooze": "30′",
+  "snooze": "Priminti po 30 minučių",
   "start": "Pradėti rašyti",
   "messageBanner": "Nauja žinutė",
   "releaseBanner": "Naujas skyrius arba atnaujinimas",
-  "noNotifications": "Pranešimų nėra"
+  "noNotifications": "Pranešimų nėra",
+  "taskAdd": "Pridėti užduotį",
+  "today": "Šiandien"
 }

@@ -17,9 +17,11 @@
   "capture": "เพิ่มโน้ต",
   "pending": "รอดำเนินการ",
   "unavailable": "ไม่เปิดให้ใช้สิทธิ์",
-  "snooze": "30′",
+  "snooze": "เตือนฉันในอีก 30 นาที",
   "start": "เริ่มเขียน",
   "messageBanner": "ข้อความใหม่",
   "releaseBanner": "บทใหม่หรือการอัปเดต",
-  "noNotifications": "ไม่มีการแจ้งเตือน"
+  "noNotifications": "ไม่มีการแจ้งเตือน",
+  "taskAdd": "เพิ่มงาน",
+  "today": "วันนี้"
 }

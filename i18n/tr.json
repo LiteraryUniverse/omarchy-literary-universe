@@ -17,9 +17,11 @@
   "capture": "Not ekle",
   "pending": "Beklemede",
   "unavailable": "Mevcut değil",
-  "snooze": "30′",
+  "snooze": "30 dakika sonra hatırlat",
   "start": "Yazmaya başla",
   "messageBanner": "Yeni mesaj",
   "releaseBanner": "Yeni bölüm veya güncelleme",
-  "noNotifications": "Bildirim yok"
+  "noNotifications": "Bildirim yok",
+  "taskAdd": "Görev ekle",
+  "today": "Bugün"
 }

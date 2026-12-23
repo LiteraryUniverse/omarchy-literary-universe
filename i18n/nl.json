@@ -17,9 +17,11 @@
   "capture": "Notitie toevoegen",
   "pending": "In afwachting van",
   "unavailable": "Niet beschikbaar",
-  "snooze": "30′",
+  "snooze": "Herinner me over 30 minuten",
   "start": "Begin met schrijven",
   "messageBanner": "Nieuw bericht",
   "releaseBanner": "Nieuw hoofdstuk of update",
-  "noNotifications": "Geen meldingen"
+  "noNotifications": "Geen meldingen",
+  "taskAdd": "Een taak toevoegen",
+  "today": "Vandaag"
 }

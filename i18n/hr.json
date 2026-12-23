@@ -17,9 +17,11 @@
   "capture": "Dodaj bilješku",
   "pending": "Na čekanju",
   "unavailable": "Nije dostupno",
-  "snooze": "30′",
+  "snooze": "Podsjeti me za 30 minuta",
   "start": "Počni pisati",
   "messageBanner": "Nova poruka",
   "releaseBanner": "Novo poglavlje ili ažuriranje",
-  "noNotifications": "Nema obavijesti"
+  "noNotifications": "Nema obavijesti",
+  "taskAdd": "Dodaj zadatak",
+  "today": "Danas"
 }

@@ -27,13 +27,23 @@ Panel {
   property bool dirtyDraft: false
   property string taskId: ""
   property bool accountMenuOpen: false
-  readonly property bool busy: bridge.running
+  property bool allTasks: false
+  // Not bridge.running: that turns true only once the helper has started, and an
+  // action invoked before then would replace the one being sent.
+  property bool busy: false
   readonly property var editor: panel.loadedContent ? panel.loadedContent.editor : null
+  readonly property int shownTasks: 5
+  readonly property color dim: Util.alpha(Commons.Color.popups.text, 0.7)
   readonly property int unread: snapshot.notifications ? snapshot.notifications.items.filter(function(n) { return !n.read }).length : 0
 
+  function isQueued(action, id) {
+    return (busy ? [current] : []).concat(queue).some(function(q) { return q.action === action && q.id === id })
+  }
   function invoke(action, args) {
     if (Date.now() < nextRefresh && action !== "draft" && action !== "open") { errorCode = "rate_limited"; return }
     var item = Object.assign({action: action, userId: snapshot.userId}, args || {})
+    // Buttons stay usable during a refresh, so a second click must not repeat the action.
+    if (action !== "draft" && isQueued(action, item.id)) return
     // Coalesce draft saves so typing cannot build an unbounded queue.
     if (action === "draft") queue = queue.filter(function(q) { return q.action !== "draft" })
     if (action === "refresh" && (busy || queue.length)) return
@@ -45,6 +55,7 @@ Panel {
     current = queue[0]
     queue = queue.slice(1)
     errorCode = ""
+    busy = true
     bridge.stdinEnabled = true
     bridge.running = true
   }
@@ -70,10 +81,12 @@ Panel {
       if (result.retryAfter) nextRefresh = Date.now() + result.retryAfter * 1000
       return
     }
+    // Keep the panel until the browser has the page, then get out of its way.
+    if (result.ok) { close(); return }
     if (result.draftSaved) { dirtyDraft = (editor && editor.text !== current.text) || queue.some(function(q) { return q.action === "draft" }); return }
     if (result.signedIn !== undefined) {
       var accountChanged = snapshot.userId !== result.userId
-      if (accountChanged || !result.signedIn) accountMenuOpen = false
+      if (accountChanged || !result.signedIn) accountMenuOpen = allTasks = false
       snapshot = result
       if (result.errors && result.errors.length) errorCode = "unavailable: " + result.errors.join(", ")
       if (result.retryAfter) nextRefresh = Date.now() + result.retryAfter * 1000
@@ -90,6 +103,7 @@ Panel {
       }
     }
   }
+  function localToday() { return Qt.formatDate(new Date(), "yyyy-MM-dd") }
   function openPath(path) { invoke("open", {path: path}) }
   Process {
     id: bridge
@@ -97,12 +111,13 @@ Panel {
     stdinEnabled: true
     onStarted: { write(JSON.stringify(root.current) + "\n"); stdinEnabled = false }
     stdout: SplitParser { onRead: function(line) { root.apply(line) } }
-    onExited: Qt.callLater(root.pump)
+    // Also fires when node is missing and the helper never starts.
+    onRunningChanged: if (!running) { root.busy = false; Qt.callLater(root.pump) }
   }
   Timer { interval: 60000; repeat: true; running: root.snapshot.signedIn && root.setting("backgroundRefresh", true); onTriggered: root.refresh(true) }
   Component.onCompleted: refresh(false)
   onOpenedChanged: {
-    accountMenuOpen = false
+    accountMenuOpen = allTasks = false
     if (opened) refresh(false)
     else if (dirtyDraft && editor && snapshot.userId && !snapshot.pending && !(busy && current.action === "capture"))
       invoke("draft", {text: editor.text})
@@ -113,9 +128,9 @@ Panel {
     anchors.fill: parent
     bar: root.bar
     active: root.opened
-    iconComponent: Component {
-      LuLogo { color: button.active && button.useActiveColor ? button.activeColor : button.foreground }
-    }
+    // The active color is the theme's alert red. An open panel is not an alert.
+    useActiveColor: false
+    iconComponent: Component { LuLogo { color: button.foreground } }
     labelText: root.unread ? Commons.I18n.formatNumber(root.unread) : ""
     tooltipText: "Literary Universe"
     onPressed: root.toggle()
@@ -135,6 +150,16 @@ Panel {
       property alias notesView: notesScroll
       implicitHeight: column.implicitHeight
       Keys.onEscapePressed: root.close()
+      // Tab must not move the focus out of sight.
+      readonly property Item focusedItem: Window.activeFocusItem
+      onFocusedItemChanged: {
+        var view = scroll.contentItem, item = focusedItem
+        for (var p = item; p && p !== column; p = p.parent) {}
+        if (!p) return
+        var top = item.mapToItem(column, 0, 0).y
+        if (top < view.contentY) view.contentY = top
+        else if (top + item.height > view.contentY + view.height) view.contentY = top + item.height - view.height
+      }
       Controls.ScrollView {
         id: scroll
         anchors.fill: parent
@@ -142,60 +167,62 @@ Panel {
         ColumnLayout {
           id: column
           width: scroll.availableWidth
-          spacing: Style.spacing.md
+          spacing: Style.spacing.lg
           RowLayout {
+            visible: root.snapshot.signedIn
             Layout.fillWidth: true
-            LuLogo { color: Commons.Color.accent; Layout.preferredWidth: Style.space(28); Layout.preferredHeight: Style.space(28) }
-            PlainText { text: "Literary Universe"; font.pixelSize: Style.font.subtitle; Layout.fillWidth: true }
-            Button { foreground: Commons.Color.popups.text; text: strings.t("refresh"); focusable: true; enabled: !root.busy; onClicked: root.refresh(false) }
+            spacing: Style.spacing.lg
+            LuLogo { color: Commons.Color.accent; Layout.preferredWidth: Style.space(32); Layout.preferredHeight: Style.space(32) }
+            ColumnLayout {
+              Layout.fillWidth: true
+              spacing: 0
+              PlainText { text: "Literary Universe"; font.pixelSize: Style.font.title; font.bold: true; Layout.fillWidth: true }
+              PlainText { text: (root.snapshot.account ? root.snapshot.account.username : root.snapshot.userId) || ""; color: root.dim; font.pixelSize: Style.font.bodySmall; maximumLineCount: 1; elide: Text.ElideRight; Layout.fillWidth: true }
+            }
+            ActionButton { iconText: "󰑐"; iconSpinning: root.busy; tooltipText: strings.t(root.busy ? "loading" : "refresh"); bordered: false; onClicked: root.refresh(false) }
+            ActionButton { iconText: "󰍃"; tooltipText: strings.t("logout"); bordered: false; active: root.accountMenuOpen; onClicked: root.accountMenuOpen = !root.accountMenuOpen }
           }
-          PlainText { visible: root.busy; text: strings.t("loading"); Layout.fillWidth: true }
-          PlainText { visible: root.errorCode !== ""; text: strings.t("error") + " (" + root.errorCode + ")"; Layout.fillWidth: true }
-          Button { foreground: Commons.Color.popups.text; visible: !root.snapshot.signedIn; text: strings.t("login"); focusable: true; enabled: !root.busy; onClicked: root.invoke("login") }
+          // Logging in again needs the browser, so logging out takes a second click.
+          ActionButton { visible: root.snapshot.signedIn && root.accountMenuOpen; Layout.fillWidth: true; iconText: "󰍃"; text: strings.t("logout"); ready: !root.dirtyDraft; enabled: ready && !root.busy; onClicked: root.invoke("logout") }
+          RowLayout {
+            visible: root.errorCode !== ""
+            Layout.fillWidth: true
+            spacing: Style.spacing.controlGap
+            PlainText { text: "󰀦"; font.pixelSize: Style.font.icon; color: Commons.Color.urgent }
+            PlainText { text: strings.t("error") + " (" + root.errorCode + ")"; color: Commons.Color.urgent; Layout.fillWidth: true }
+          }
+          ColumnLayout {
+            visible: !root.snapshot.signedIn
+            Layout.fillWidth: true
+            Layout.topMargin: Style.spacing.huge
+            Layout.bottomMargin: Style.spacing.huge
+            spacing: Style.spacing.xxxl
+            LuLogo { color: Commons.Color.accent; Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: Style.space(64); Layout.preferredHeight: Style.space(64) }
+            PlainText { text: "Literary Universe"; font.pixelSize: Style.font.heading; font.bold: true; horizontalAlignment: Text.AlignHCenter; Layout.fillWidth: true }
+            ActionButton { primary: true; Layout.alignment: Qt.AlignHCenter; text: strings.t(root.busy ? "loading" : "login"); ready: !root.busy; onClicked: root.invoke("login") }
+          }
           ColumnLayout {
             visible: root.snapshot.signedIn
             Layout.fillWidth: true
-            spacing: Style.spacing.md
+            spacing: Style.spacing.lg
             RowLayout {
               Layout.fillWidth: true
-              Button {
-                foreground: Commons.Color.popups.text
-                text: ((root.snapshot.account ? root.snapshot.account.username : root.snapshot.userId) || "") + (root.accountMenuOpen ? " ▴" : " ▾")
-                focusable: true
-                Layout.fillWidth: true
-                onClicked: root.accountMenuOpen = !root.accountMenuOpen
-              }
-            }
-            ColumnLayout {
-              visible: root.accountMenuOpen
-              Layout.fillWidth: true
-              Button { foreground: Commons.Color.popups.text; text: strings.t("logout"); focusable: true; enabled: !root.busy && !root.dirtyDraft; onClicked: root.invoke("logout") }
-            }
-            RowLayout {
-              Layout.fillWidth: true
+              spacing: Style.spacing.xl
               // The helper downloads and checks covers; this only shows its private local copy.
               Image {
-                Layout.preferredWidth: Style.space(54)
-                Layout.preferredHeight: Style.space(81)
+                Layout.preferredWidth: Style.space(48)
+                Layout.preferredHeight: Style.space(72)
                 source: root.snapshot.resume && /^file:\/\//.test(root.snapshot.resume.cover || "") ? root.snapshot.resume.cover : ""
-                sourceSize.width: Style.space(108)
-                sourceSize.height: Style.space(162)
+                sourceSize.width: Style.space(96)
+                sourceSize.height: Style.space(144)
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
                 visible: status === Image.Ready
               }
-              ColumnLayout {
-                Layout.fillWidth: true
-                PlainText { visible: !!root.snapshot.resume; text: root.snapshot.resume ? root.snapshot.resume.title : ""; maximumLineCount: 1; elide: Text.ElideRight; Layout.fillWidth: true }
-                Button { foreground: Commons.Color.popups.text; text: strings.t("continue"); focusable: true; onClicked: root.openPath(root.snapshot.resume ? root.snapshot.resume.path : "/workshop") }
-              }
+              PlainText { visible: !!root.snapshot.resume; text: root.snapshot.resume ? root.snapshot.resume.title : ""; font.bold: true; font.pixelSize: Style.font.subtitle; horizontalAlignment: Text.AlignLeft; maximumLineCount: 3; elide: Text.ElideRight; Layout.fillWidth: true }
+              ActionButton { primary: true; iconText: "󰏫"; Layout.fillWidth: !root.snapshot.resume; text: strings.t(root.snapshot.resume ? "continue" : "start"); onClicked: root.openPath(root.snapshot.resume ? root.snapshot.resume.path : "/workshop") }
             }
-            PanelSeparator { foreground: Commons.Color.popups.text; Layout.fillWidth: true }
-            RowLayout {
-              Layout.fillWidth: true
-              PlainText { text: strings.t("scratchpad"); font.bold: true; Layout.fillWidth: true }
-              Button { foreground: Commons.Color.popups.text; text: strings.t("open"); focusable: true; onClicked: root.openPath("/user/scratchpad") }
-            }
+            SectionHeader { title: strings.t("scratchpad"); linkText: strings.t("open"); onClicked: root.openPath("/user/scratchpad") }
             // The notes scroll in their own box, so a long scratchpad stays readable without pushing the rest away.
             Controls.ScrollView {
               id: notesScroll
@@ -212,7 +239,8 @@ Panel {
             Controls.TextArea {
               id: capture
               Layout.fillWidth: true
-              Layout.preferredHeight: Style.space(110)
+              // Two lines at rest, then as tall as the note being written.
+              Layout.preferredHeight: Math.max(implicitHeight, Style.space(56))
               wrapMode: TextEdit.Wrap
               textFormat: TextEdit.PlainText
               color: Commons.Color.popups.text
@@ -238,61 +266,109 @@ Panel {
               Keys.onPressed: function(event) { if (saveCapture.enabled && event.key === Qt.Key_Return && event.modifiers & Qt.ControlModifier) { saveCapture.clicked(); event.accepted = true } }
               Timer { id: draftTimer; interval: 400; onTriggered: root.invoke("draft", {text: capture.text}) }
             }
-            PlainText { visible: !!root.snapshot.pending; text: strings.t("pending"); Layout.fillWidth: true }
-            Button { foreground: Commons.Color.popups.text; id: saveCapture; text: strings.t("add"); focusable: true; enabled: !root.busy && capture.text.trim() !== ""; onClicked: { draftTimer.stop(); root.invoke("capture", {text: capture.text}) } }
-            PanelSeparator { foreground: Commons.Color.popups.text; Layout.fillWidth: true }
-            PlainText { text: strings.t("diary"); font.bold: true }
+            RowLayout {
+              Layout.fillWidth: true
+              spacing: Style.spacing.controlGap
+              PlainText {
+                text: root.snapshot.pending ? strings.t("pending") : "Ctrl+Enter"
+                color: root.snapshot.pending ? Commons.Color.urgent : root.dim
+                font.pixelSize: Style.font.bodySmall
+                horizontalAlignment: Text.AlignRight
+                Layout.fillWidth: true
+              }
+              ActionButton { id: saveCapture; text: strings.t("add"); iconText: "󰐕"; iconSize: Style.font.body; primary: ready; ready: capture.text.trim() !== ""; enabled: ready && !root.busy; onClicked: { draftTimer.stop(); root.invoke("capture", {text: capture.text}) } }
+            }
+            SectionHeader { title: strings.t("diary") }
             Repeater {
               model: root.snapshot.diary ? root.snapshot.diary.entries || [] : []
               RowLayout {
+                id: entry
                 required property var modelData
+                // LU's diary day is UTC. Say "Today" only when it is also today here.
+                readonly property bool today: modelData.date === root.localToday()
                 Layout.fillWidth: true
                 PlainText {
-                  text: new Date(modelData.date + "T12:00:00").toLocaleDateString(Qt.locale(Commons.I18n.formatLocale), Locale.LongFormat)
+                  text: entry.today ? strings.t("today") : new Date(entry.modelData.date + "T12:00:00").toLocaleDateString(Qt.locale(Commons.I18n.formatLocale), Locale.LongFormat)
                   Layout.fillWidth: true
                 }
-                Button { foreground: Commons.Color.popups.text; text: strings.t(modelData.started ? "continue" : "start"); focusable: true; onClicked: root.openPath(modelData.path) }
+                ActionButton { text: strings.t(entry.modelData.started ? "continue" : "start"); primary: root.snapshot.diary.due && entry.modelData.date === root.snapshot.diary.date; onClicked: root.openPath(entry.modelData.path) }
               }
             }
-            Button { foreground: Commons.Color.popups.text; visible: !!root.snapshot.diary && root.snapshot.diary.due; text: strings.t("snooze"); focusable: true; enabled: !root.busy; onClicked: root.invoke("snooze") }
-            PanelSeparator { foreground: Commons.Color.popups.text; Layout.fillWidth: true }
-            PlainText { text: strings.t("tasks"); font.bold: true }
+            // Snoozing only delays the desktop reminder, so offer it only while one can come.
+            ActionButton {
+              visible: !!root.snapshot.diary && root.snapshot.diary.due && !root.snapshot.diary.snoozed && !root.isQueued("snooze", undefined) && root.setting("diaryReminders", false) && root.setting("backgroundRefresh", true)
+              Layout.alignment: Qt.AlignRight
+              iconText: "󰒲"
+              text: strings.t("snooze")
+              onClicked: root.invoke("snooze")
+            }
+            SectionHeader { title: strings.t("tasks"); linkText: strings.t("open"); onClicked: root.openPath("/user/tasks") }
             RowLayout {
               Layout.fillWidth: true
-              TextField { foreground: Commons.Color.popups.text; id: newTask; enabled: !root.busy; onTextEdited: root.taskId = ""; Layout.fillWidth: true; maximumLength: 500; placeholderText: strings.t("tasks") }
-              Button { foreground: Commons.Color.popups.text; text: strings.t("add"); focusable: true; enabled: !root.busy && newTask.text.trim() !== ""; onClicked: { root.invoke("taskAdd", { id: root.taskId || (root.taskId = "desktop-" + Date.now() + "-" + Math.random().toString(36).slice(2)), text: newTask.text }) } }
+              spacing: Style.spacing.controlGap
+              TextField { id: newTask; foreground: Commons.Color.popups.text; Layout.fillWidth: true; maximumLength: 500; placeholderText: strings.t("taskAdd"); onTextEdited: root.taskId = ""; onAccepted: if (addTask.ready) addTask.clicked() }
+              ActionButton { id: addTask; text: strings.t("add"); iconText: "󰐕"; iconSize: Style.font.body; primary: ready; ready: newTask.text.trim() !== ""; onClicked: root.invoke("taskAdd", {id: root.taskId || (root.taskId = "desktop-" + Date.now() + "-" + Math.random().toString(36).slice(2)), text: newTask.text}) }
             }
             Repeater {
-              model: root.snapshot.tasks || []
+              model: (root.snapshot.tasks || []).slice(0, root.allTasks ? undefined : root.shownTasks)
               RowLayout {
+                id: task
                 required property var modelData
+                readonly property string due: (modelData.dueDate || "").slice(0, 10)
+                readonly property bool completing: root.isQueued("taskComplete", modelData.id)
                 Layout.fillWidth: true
-                PlainText { text: modelData.title + (modelData.dueDate ? " · " + modelData.dueDate : ""); Layout.fillWidth: true }
-                Button { foreground: Commons.Color.popups.text; text: strings.t("done"); focusable: true; enabled: !root.busy; onClicked: root.invoke("taskComplete", {id: modelData.id, version: modelData.version}) }
+                spacing: Style.spacing.controlGap
+                PanelActionButton {
+                  iconText: task.completing ? "󰄲" : "󰄱"
+                  fontSize: Style.font.iconLarge
+                  // Line the box itself up with the text above, not its hit area.
+                  Layout.leftMargin: Commons.I18n.rightToLeft ? 0 : -Math.floor((size - fontSize) / 2)
+                  Layout.rightMargin: Commons.I18n.rightToLeft ? -Math.floor((size - fontSize) / 2) : 0
+                  foreground: Commons.Color.accent
+                  focusable: true
+                  tooltipText: strings.t("done")
+                  Accessible.role: Accessible.CheckBox
+                  Accessible.name: strings.t("done") + ": " + task.modelData.title
+                  Accessible.onPressAction: clicked()
+                  onClicked: root.invoke("taskComplete", {id: task.modelData.id, version: task.modelData.version})
+                }
+                PlainText { text: task.modelData.title; horizontalAlignment: Text.AlignLeft; font.strikeout: task.completing; color: task.completing ? root.dim : Commons.Color.popups.text; Layout.fillWidth: true }
+                PlainText {
+                  visible: task.due !== ""
+                  text: task.due === root.localToday() ? strings.t("today") : new Date(task.due + "T12:00:00").toLocaleDateString(Qt.locale(Commons.I18n.formatLocale), Locale.ShortFormat)
+                  color: task.due < root.localToday() ? Commons.Color.urgent : root.dim
+                  font.pixelSize: Style.font.bodySmall
+                  wrapMode: Text.NoWrap
+                }
               }
             }
-            PanelSeparator { foreground: Commons.Color.popups.text; Layout.fillWidth: true }
-            RowLayout {
+            ActionButton {
+              readonly property int hidden: (root.snapshot.tasks || []).length - root.shownTasks
+              visible: hidden > 0
               Layout.fillWidth: true
-              PlainText { text: strings.t("notifications"); font.bold: true; Layout.fillWidth: true }
-              Button { foreground: Commons.Color.popups.text; text: strings.t("open"); focusable: true; onClicked: root.openPath("/user/notifications") }
+              iconText: root.allTasks ? "󰅃" : "󰅀"
+              text: root.allTasks ? "" : "+" + Commons.I18n.formatNumber(hidden)
+              Accessible.name: strings.t("open") + ": " + strings.t("tasks") + " " + text
+              bordered: false
+              onClicked: root.allTasks = !root.allTasks
             }
-            PlainText { visible: !!root.snapshot.notifications && !root.snapshot.notifications.available; text: strings.t("unavailable"); Layout.fillWidth: true }
-            PlainText { visible: !!root.snapshot.notifications && root.snapshot.notifications.available && !root.snapshot.notifications.items.length; text: strings.t("noNotifications"); Layout.fillWidth: true }
+            SectionHeader { title: strings.t("notifications"); linkText: strings.t("open"); onClicked: root.openPath("/user/notifications") }
+            PlainText { visible: !!root.snapshot.notifications && !root.snapshot.notifications.available; text: strings.t("unavailable"); color: root.dim; Layout.fillWidth: true }
+            PlainText { visible: !!root.snapshot.notifications && root.snapshot.notifications.available && !root.snapshot.notifications.items.length; text: strings.t("noNotifications"); color: root.dim; Layout.fillWidth: true }
             Repeater {
               model: root.snapshot.notifications ? root.snapshot.notifications.items.slice(0, 3) : []
               RowLayout {
+                id: notification
                 required property var modelData
+                readonly property bool unread: !modelData.read && !root.isQueued("read", modelData.id)
                 Layout.fillWidth: true
-                PlainText { text: modelData.title; font.bold: !modelData.read; Layout.fillWidth: true; maximumLineCount: 3; elide: Text.ElideRight }
-                Button { foreground: Commons.Color.popups.text; text: strings.t("open"); focusable: true; onClicked: root.openPath(modelData.path) }
-                Button { foreground: Commons.Color.popups.text; visible: !modelData.read; text: strings.t("read"); focusable: true; enabled: !root.busy; onClicked: root.invoke("read", {id: modelData.id}) }
+                LinkRow { text: notification.modelData.title; unread: notification.unread; onClicked: root.openPath(notification.modelData.path) }
+                ActionButton { visible: notification.unread; Layout.fillHeight: true; iconText: "󰄬"; tooltipText: strings.t("read"); onClicked: root.invoke("read", {id: notification.modelData.id}) }
               }
             }
-            PanelSeparator { foreground: Commons.Color.popups.text; Layout.fillWidth: true }
-            PlainText { text: strings.t("blog"); font.bold: true; Layout.fillWidth: true }
-            PlainText { text: root.snapshot.article ? root.snapshot.article.title : strings.t("unavailable"); Layout.fillWidth: true }
-            Button { foreground: Commons.Color.popups.text; visible: !!root.snapshot.article; text: strings.t("open"); focusable: true; onClicked: root.openPath(root.snapshot.article.path) }
+            SectionHeader { title: strings.t("blog") }
+            PlainText { visible: !root.snapshot.article; text: strings.t("unavailable"); color: root.dim; Layout.fillWidth: true }
+            LinkRow { visible: !!root.snapshot.article; text: root.snapshot.article ? root.snapshot.article.title : ""; onClicked: root.openPath(root.snapshot.article.path) }
           }
         }
       }

@@ -17,9 +17,11 @@
   "capture": "أضف ملاحظة",
   "pending": "قيد الانتظار",
   "unavailable": "غير متاحة",
-  "snooze": "30′",
+  "snooze": "ذكّرني بعد 30 دقيقة",
   "start": "ابدأ الكتابة",
   "messageBanner": "رسالة جديدة",
   "releaseBanner": "فصل جديد أو تحديث",
-  "noNotifications": "لا توجد إشعارات"
+  "noNotifications": "لا توجد إشعارات",
+  "taskAdd": "إضافة مهمة",
+  "today": "اليوم"
 }

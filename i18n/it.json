@@ -17,9 +17,11 @@
   "capture": "Aggiungi una nota",
   "pending": "In attesa",
   "unavailable": "Non disponibile",
-  "snooze": "30′",
+  "snooze": "Ricordamelo tra 30 minuti",
   "start": "Inizia a scrivere",
   "messageBanner": "Nuovo messaggio",
   "releaseBanner": "Nuovo capitolo o aggiornamento",
-  "noNotifications": "Nessuna notifica"
+  "noNotifications": "Nessuna notifica",
+  "taskAdd": "Aggiungi un’attività",
+  "today": "Oggi"
 }

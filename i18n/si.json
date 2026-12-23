@@ -17,9 +17,11 @@
   "capture": "සටහනක් එක් කරන්න",
   "pending": "පොරොත්තුවෙන්",
   "unavailable": "ලබා ගත නොහැක",
-  "snooze": "30′",
+  "snooze": "මිනිත්තු 30කින් මතක් කරන්න",
   "start": "ලිවීම අරඹන්න",
   "messageBanner": "නව පණිවිඩයක්",
   "releaseBanner": "නව පරිච්ඡේදයක් හෝ යාවත්කාලීනයක්",
-  "noNotifications": "දැනුම්දීම් නැත"
+  "noNotifications": "දැනුම්දීම් නැත",
+  "taskAdd": "කාර්යයක් එක් කරන්න",
+  "today": "අද"
 }

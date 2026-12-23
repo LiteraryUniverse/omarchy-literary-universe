@@ -17,9 +17,11 @@
   "capture": "Tilføj en note",
   "pending": "Afventer",
   "unavailable": "Ikke tilgængelig",
-  "snooze": "30′",
+  "snooze": "Påmind mig om 30 minutter",
   "start": "Begynd at skrive",
   "messageBanner": "Ny besked",
   "releaseBanner": "Nyt kapitel eller opdatering",
-  "noNotifications": "Ingen notifikationer"
+  "noNotifications": "Ingen notifikationer",
+  "taskAdd": "Tilføj en opgave",
+  "today": "I dag"
 }

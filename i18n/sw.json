@@ -17,9 +17,11 @@
   "capture": "Ongeza dokezo",
   "pending": "Inasubiri",
   "unavailable": "Haipatikani",
-  "snooze": "30′",
+  "snooze": "Nikumbushe baada ya dakika 30",
   "start": "Anza kuandika",
   "messageBanner": "Ujumbe mpya",
   "releaseBanner": "Sura mpya au sasisho",
-  "noNotifications": "Hakuna arifa"
+  "noNotifications": "Hakuna arifa",
+  "taskAdd": "Ongeza kazi",
+  "today": "Leo"
 }

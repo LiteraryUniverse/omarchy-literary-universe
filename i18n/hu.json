@@ -17,9 +17,11 @@
   "capture": "Jegyzet hozzáadása",
   "pending": "Függőben",
   "unavailable": "Nem elérhető",
-  "snooze": "30′",
+  "snooze": "Emlékeztess 30 perc múlva",
   "start": "Írás elkezdése",
   "messageBanner": "Új üzenet",
   "releaseBanner": "Új fejezet vagy frissítés",
-  "noNotifications": "Nincsenek értesítések"
+  "noNotifications": "Nincsenek értesítések",
+  "taskAdd": "Feladat hozzáadása",
+  "today": "Ma"
 }

@@ -9,11 +9,11 @@ Requires a free [Literary Universe](https://literaryuniverse.com) account.
 ## Features
 
 - **Scratchpad:** read your notes in a scrolling view, open the full scratchpad in LU and add a note to its end from the box below, without replacing existing rich formatting. The notes themselves are read-only in the panel. Draft capture text saves locally as you type. Interrupted submissions retain their operation ID for safe retry.
-- **Diary:** start or continue today's and yesterday's entries and receive an optional daily desktop reminder using your LU reminder timezone and hour. Snooze for 30 minutes. Completed days are not reminded.
-- **Todos:** add and complete personal tasks using LU's task permissions and subscription rules. The panel shows up to 100 unfinished tasks, ordered by due date.
+- **Diary:** start or continue today's and yesterday's entries and receive an optional daily desktop reminder using your LU reminder timezone and hour. Snooze it for 30 minutes while desktop diary reminders are on. Completed days are not reminded.
+- **Todos:** add and complete personal tasks using LU's task permissions and subscription rules. The panel lists up to 100 unfinished tasks by due date: the first five, then the rest on request. Overdue dates are red.
 - **Continue writing:** return to the last story or universe in your LU writing history, using the same destination as your dashboard.
 - **Notifications:** see the latest three Novu notifications, open their destinations or the full list in LU, and mark them read. The bar badge counts unread items among these three. Optional message and release banners respect desktop Do Not Disturb. Banners say only that something new arrived; the text stays in the panel.
-- **Account:** see the signed-in username and open its menu to log out.
+- **Account:** see the signed-in username. The log out icon asks for a second click.
 - **Latest from Literary Universe team:** show the latest published article from LU's configured official blog.
 
 ## Requirements
@@ -64,8 +64,8 @@ for the inbox and read state; and `scratchpad:read` and `scratchpad:write` for
 notes. LU issues rotating refresh tokens for this public client. Diary entry
 text is not exposed. Work-restricted and organization credentials are refused.
 
-The panel uses Tab to move between controls, Escape to close and Ctrl+Enter to
-submit a capture. This command can be assigned to your preferred keyboard shortcut:
+The panel uses Tab to move between controls, Escape to close, Enter to add a
+task and Ctrl+Enter to submit a capture. This command can be assigned to your preferred keyboard shortcut:
 
 ```sh
 omarchy-shell shell toggle literaryuniverse.companion '{}'
@@ -81,7 +81,7 @@ controls the underlying Novu workflows.
 ## Appearance
 
 The LU logo appears in the bar and panel header. Its silhouette comes from the
-official bundled LU mark; its color follows the bar foreground/active color and
+official bundled LU mark; its color follows the bar foreground and
 panel accent. No logo is fetched from the network.
 
 Colors update live with Omarchy's theme. The panel uses the shell's popup

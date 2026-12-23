@@ -17,9 +17,11 @@
   "capture": "Magdagdag ng tala",
   "pending": "Nakabinbin",
   "unavailable": "Hindi available",
-  "snooze": "30′",
+  "snooze": "Paalalahanan ako pagkalipas ng 30 minuto",
   "start": "Magsimulang magsulat",
   "messageBanner": "Bagong mensahe",
   "releaseBanner": "Bagong kabanata o update",
-  "noNotifications": "Walang abiso"
+  "noNotifications": "Walang abiso",
+  "taskAdd": "Magdagdag ng gawain",
+  "today": "Ngayong araw"
 }

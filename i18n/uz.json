@@ -17,9 +17,11 @@
   "capture": "Qayd qo‘shish",
   "pending": "Kutilmoqda",
   "unavailable": "Mavjud emas",
-  "snooze": "30′",
+  "snooze": "30 daqiqadan keyin eslatish",
   "start": "Yozishni boshlash",
   "messageBanner": "Yangi xabar",
   "releaseBanner": "Yangi bob yoki yangilanish",
-  "noNotifications": "Bildirishnomalar yo‘q"
+  "noNotifications": "Bildirishnomalar yo‘q",
+  "taskAdd": "Vazifa qo‘shish",
+  "today": "Bugun"
 }

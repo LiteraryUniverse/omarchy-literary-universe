@@ -17,9 +17,11 @@
   "capture": "একটি নোট যোগ করুন",
   "pending": "অপেক্ষমাণ",
   "unavailable": "উপলব্ধ নয়",
-  "snooze": "30′",
+  "snooze": "৩০ মিনিট পরে মনে করিয়ে দিন",
   "start": "লেখা শুরু করুন",
   "messageBanner": "নতুন বার্তা",
   "releaseBanner": "নতুন অধ্যায় বা আপডেট",
-  "noNotifications": "কোনো বিজ্ঞপ্তি নেই"
+  "noNotifications": "কোনো বিজ্ঞপ্তি নেই",
+  "taskAdd": "একটি কাজ যোগ করুন",
+  "today": "আজ"
 }

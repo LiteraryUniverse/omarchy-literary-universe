@@ -17,9 +17,11 @@
   "capture": "Pridať poznámku",
   "pending": "Čaká sa na",
   "unavailable": "Nedostupné",
-  "snooze": "30′",
+  "snooze": "Pripomenúť o 30 minút",
   "start": "Začať písať",
   "messageBanner": "Nová správa",
   "releaseBanner": "Nová kapitola alebo novinka",
-  "noNotifications": "Žiadne oznámenia"
+  "noNotifications": "Žiadne oznámenia",
+  "taskAdd": "Pridať úlohu",
+  "today": "Dnes"
 }

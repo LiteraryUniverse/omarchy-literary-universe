@@ -17,9 +17,11 @@
   "capture": "افزودن یادداشت",
   "pending": "در انتظار",
   "unavailable": "در دسترس نیست",
-  "snooze": "30′",
+  "snooze": "۳۰ دقیقهٔ دیگر یادآوری کن",
   "start": "شروع نوشتن",
   "messageBanner": "پیام جدید",
   "releaseBanner": "فصل جدید یا به‌روزرسانی",
-  "noNotifications": "اعلانی وجود ندارد"
+  "noNotifications": "اعلانی وجود ندارد",
+  "taskAdd": "افزودن کار",
+  "today": "امروز"
 }

@@ -72,14 +72,16 @@ export async function run(input, base = baseUrl(process.env.LU_COMPANION_URL)) {
     // Qt never loads a remote URL: covers are fetched with limits and shown from the private state directory.
     const cover = summary.resume?.cover ? await cachedCover(dir, summary.resume.cover, image).catch(() => null) : null
     const resume = summary.resume ? { ...summary.resume, cover } : null
-    const snapshot = { signedIn: true, ...summary, resume, tasks: tasks.items, scratchpad, notifications, article, draft: state.drafts[userId]?.text || '', pending: Boolean(state.drafts[userId]?.pending), errors, retryAfter: Math.max(0, ...values.filter(v => v.status === 'rejected').map(v => v.reason.retryAfter || 0)) }
+    const snoozed = state.snooze?.userId === userId && state.snooze.until > Date.now()
+    const diary = summary.diary ? { ...summary.diary, snoozed } : null
+    const snapshot = { signedIn: true, ...summary, resume, diary, tasks: tasks.items, scratchpad, notifications, article, draft: state.drafts[userId]?.text || '', pending: Boolean(state.drafts[userId]?.pending), errors, retryAfter: Math.max(0, ...values.filter(v => v.status === 'rejected').map(v => v.reason.retryAfter || 0)) }
     if (input.background === true) {
       const prefs = input.preferences || {}
       const previous = state.notifications?.userId === userId ? state.notifications : null
       const fresh = pendingNotifications(previous, notifications.items || [])
       if (prefs.messages === true && fresh.some((n) => n.category === 'new-message')) await notify(input.messageLabel || 'New message')
       if (prefs.releases === true && fresh.some((n) => ['new-chapter', 'story-finished', 'changelog'].includes(n.category))) await notify(input.releaseLabel || 'New release')
-      if (prefs.diary === true && summary.diary?.due && state.diaryShown !== `${userId}:${summary.diary.date}` && !(state.snooze?.userId === userId && state.snooze.until > Date.now())) {
+      if (prefs.diary === true && summary.diary?.due && state.diaryShown !== `${userId}:${summary.diary.date}` && !snoozed) {
         await notify(input.diaryLabel || 'Diary')
         state.diaryShown = `${userId}:${summary.diary.date}`
       }

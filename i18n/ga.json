@@ -17,9 +17,11 @@
   "capture": "Cuir nóta leis",
   "pending": "Ar feitheamh",
   "unavailable": "Níl sé ar fáil",
-  "snooze": "30′",
+  "snooze": "Cuir i gcuimhne dom i gceann 30 nóiméad",
   "start": "Tosaigh ag scríobh",
   "messageBanner": "Teachtaireacht nua",
   "releaseBanner": "Caibidil nua nó nuashonrú",
-  "noNotifications": "Níl aon fhógraí ann"
+  "noNotifications": "Níl aon fhógraí ann",
+  "taskAdd": "Cuir tasc leis",
+  "today": "Inniu"
 }
