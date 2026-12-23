@@ -58,11 +58,12 @@ git -C ~/.config/omarchy/plugins/literaryuniverse.companion checkout -- .
 
 Click the LU logo and choose **Log in**. Your browser opens LU's OAuth consent
 page. The plugin never asks for your LU password. Authentication requests separate permissions:
-`companion:read` for reminder status and recent writing; `tasks:read` and
-`tasks:write` for personal tasks; `notifications:read` and `notifications:write`
-for the inbox and read state; and `scratchpad:read` and `scratchpad:write` for
-notes. LU issues rotating refresh tokens for this public client. Diary entry
-text is not exposed. Work-restricted and organization credentials are refused.
+`companion:read` for your profile picture, recent writing, diary reminder status
+and the days you wrote in your diary; `tasks:read` and `tasks:write` for personal
+tasks; `notifications:read` and `notifications:write` for the inbox and read
+state; and `scratchpad:read` and `scratchpad:write` for notes.
+LU issues rotating refresh tokens for this public client. Diary entry text is not
+exposed. Work-restricted and organization credentials are refused.
 
 The panel uses Tab to move between controls, Escape to close, Enter to add a
 task and Ctrl+Enter to submit a capture. This command can be assigned to your preferred keyboard shortcut:
