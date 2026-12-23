@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { baseUrl, destination, image, imageSize, request } from '../src/http.mjs'
 import { callbackHandler } from '../src/auth.mjs'
-import { cachedCover, pendingNotifications, plainMarkup, readState, writeState, withLock } from '../src/state.mjs'
+import { ago } from '../src/bridge.mjs'
+import { cachedPictures, pendingNotifications, plainMarkup, readState, writeState, withLock } from '../src/state.mjs'
 
 test('only HTTPS or explicit loopback deployments, and internal destinations', () => {
   for (const url of ['http://remote.test', 'https://user:pass@lu.test', 'https://lu.test/?token=a']) assert.throws(() => baseUrl(url))
@@ -67,20 +68,31 @@ test('cover headers give real dimensions and anything else is refused', async ()
   assert.deepEqual(imageSize(webp), [600, 900])
   assert.equal(imageSize(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>')), null)
   await assert.rejects(image('http://lu.test/cover.png'), /image/)
+  await assert.rejects(image('http://127.0.0.1:1/cover.png', 'http://127.0.0.1:2'), /image/)
 })
-test('covers are cached privately, one per URL', async () => {
+test('pictures are cached privately, once per URL, and one failure does not lose the rest', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'lu-cover-'))
-  let downloads = 0
-  const download = async () => { downloads++; return Buffer.from('bytes') }
+  const downloads = []
+  const download = async (url) => { downloads.push(url); if (url.includes('broken')) throw new Error('broken'); return Buffer.from('bytes') }
+  const [a, b, broken] = ['a', 'b', 'broken'].map((name) => `https://cdn.test/${name}.png`)
   try {
-    const first = await cachedCover(dir, 'https://cdn.test/a.png', download)
-    assert.equal(await cachedCover(dir, 'https://cdn.test/a.png', download), first)
-    assert.match(first, /^file:\/\/.*cover-[0-9a-f]{32}$/)
-    await cachedCover(dir, 'https://cdn.test/b.png', download)
-    assert.equal(downloads, 2)
+    const first = await cachedPictures(dir, [a, b, broken], download)
+    assert.match(first[a], /^file:\/\/.*cover-[0-9a-f]{32}$/)
+    assert.notEqual(first[a], first[b])
+    assert.equal(first[broken], '')
+    assert.deepEqual(await cachedPictures(dir, [b], download), { [b]: first[b] })
+    assert.deepEqual(downloads, [a, b, broken])
     const covers = (await readdir(dir)).filter((f) => f.startsWith('cover-'))
     assert.equal(covers.length, 1)
     assert.equal((await stat(join(dir, covers[0]))).mode & 0o777, 0o600)
     assert.equal((await stat(dir)).mode & 0o777, 0o700)
   } finally { await rm(dir, { recursive: true, force: true }) }
+})
+test('relative dates follow the language, never point to the future and survive bad input', () => {
+  const now = Date.parse('2026-12-23T12:00:00Z')
+  assert.equal(ago('2026-12-23T10:00:00Z', 'en', now), '2 hours ago')
+  assert.equal(ago('2026-12-22T11:00:00Z', 'de', now), 'gestern')
+  assert.equal(ago('2026-12-23T12:05:00Z', 'en', now), 'this minute')
+  assert.equal(ago('2026-12-23T10:00:00Z', 'not a language', now), '2 hours ago')
+  assert.equal(ago(undefined, 'en', now), '')
 })

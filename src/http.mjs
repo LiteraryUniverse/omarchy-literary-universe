@@ -49,13 +49,17 @@ export function imageSize(b) {
   }
   return null
 }
-/** A cover is remote input: HTTPS only, no redirects, 2 MB, at most 4096 px a side. */
-export async function image(url) {
-  if (new URL(url).protocol !== 'https:') throw new ApiError('image')
+/**
+ * A picture is remote input: HTTPS only (or the loopback test origin itself), no redirects,
+ * and LU's own upload limits for covers: 5 MB, at most 6144 px a side.
+ */
+export async function image(url, base) {
+  const { protocol, origin } = new URL(url)
+  if (protocol !== 'https:' && origin !== base) throw new ApiError('image')
   const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(15000) })
   if (!response.ok) throw new ApiError('image')
-  const bytes = await bounded(response, 2_000_000)
+  const bytes = await bounded(response, 5_242_880)
   const size = imageSize(bytes)
-  if (!size || !size.every((n) => n > 0 && n <= 4096)) throw new ApiError('image')
+  if (!size || !size.every((n) => n > 0 && n <= 6144)) throw new ApiError('image')
   return bytes
 }

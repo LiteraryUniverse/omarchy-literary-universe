@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Two-column dashboard with pictures: the cover of your latest work over a blurred copy of itself, a shelf with your next four works, your avatar, notification pictures and the blog banner. A narrow screen gets one column. A work without a cover gets a book cover with its title.
+- The diary shows the last seven days and your streak. Every day opens its entry.
+- Works and notifications say how long ago they changed, in your language.
+- Covers up to 5 MB and 6144 px tall now show. That is what LU accepts; the old limits of 2 MB and 4096 px hid larger ones.
+- Pictures load beside your actions, so a slow one never holds up a note or a task.
 - Every action now looks like one: outlined buttons, an accent fill on the next step, accent "View" links and whole rows that open notifications and the blog article.
 - Tasks have a checkbox, a localized due date that turns red when overdue, and Enter adds one. Five tasks show at first, with a button for the rest.
 - Buttons work while the panel refreshes, show the result at once and never send the same action twice. An action started right after another is no longer lost.

@@ -5,10 +5,19 @@ import { promisify } from 'node:util'
 import { pathToFileURL } from 'node:url'
 import { ApiError, baseUrl, destination, image, request } from './http.mjs'
 import { accessToken, login, logout } from './auth.mjs'
-import { stateDirectory, readState, writeState, withLock, plainMarkup, pendingNotifications, cachedCover } from './state.mjs'
+import { stateDirectory, readState, writeState, withLock, plainMarkup, pendingNotifications, cachedPictures } from './state.mjs'
 const exec = promisify(execFile)
-const allowed = new Set(['refresh', 'login', 'logout', 'draft', 'capture', 'taskAdd', 'taskComplete', 'read', 'snooze', 'open'])
+const allowed = new Set(['refresh', 'login', 'logout', 'draft', 'capture', 'taskAdd', 'taskComplete', 'read', 'snooze', 'open', 'pictures'])
 const text = (s, max = 20000) => { if (typeof s !== 'string' || s.length > max) throw new ApiError('input'); return s }
+/** "2 hours ago" in the shell's language. Qt has no relative dates. */
+export function ago(value, language, now = Date.now()) {
+  const seconds = (Date.parse(value) - now) / 1000
+  if (!Number.isFinite(seconds)) return ''
+  const [unit, size] = [['year', 31536000], ['month', 2592000], ['week', 604800], ['day', 86400], ['hour', 3600], ['minute', 60]].find(([, size]) => Math.abs(seconds) >= size) || ['minute', 60]
+  let format
+  try { format = new Intl.RelativeTimeFormat(language, { numeric: 'auto' }) } catch { format = new Intl.RelativeTimeFormat('en', { numeric: 'auto' }) }
+  return format.format(Math.min(0, Math.trunc(seconds / size)), unit)
+}
 async function notify(label) {
   // The shell's notification service owns Do Not Disturb. Never bypass it.
   // argv is visible to other local processes, so banners carry only a fixed UI label, never LU content.
@@ -18,6 +27,11 @@ export async function run(input, base = baseUrl(process.env.LU_COMPANION_URL)) {
   if (!input || !allowed.has(input.action)) throw new ApiError('input')
   if (input.action === 'open') { await exec('xdg-open', [destination(base, input.path)], { timeout: 5000 }); return { ok: true } }
   const dir = stateDirectory(base)
+  // Outside the lock: a slow picture must not hold up notes or tasks, and each file is written atomically.
+  if (input.action === 'pictures') {
+    if (!Array.isArray(input.urls) || input.urls.length > 20) throw new ApiError('input')
+    return { pictures: await cachedPictures(dir, input.urls.map((url) => text(url, 2048)), (url) => image(url, base)) }
+  }
   return withLock(dir, async () => {
     let state = await readState(dir)
     state.drafts ??= {}
@@ -69,12 +83,16 @@ export async function run(input, base = baseUrl(process.env.LU_COMPANION_URL)) {
     const article = value(2, 'article', state.article || null)
     const tasks = value(3, 'tasks', { items: [] })
     if (values[2].status === 'fulfilled') state.article = article
-    // Qt never loads a remote URL: covers are fetched with limits and shown from the private state directory.
-    const cover = summary.resume?.cover ? await cachedCover(dir, summary.resume.cover, image).catch(() => null) : null
-    const resume = summary.resume ? { ...summary.resume, cover } : null
+    const dated = (work) => ({ ...work, when: ago(work.workedAt, input.language) })
+    const resume = summary.resume ? dated(summary.resume) : null
+    // LU servers without the shelf send no `recent`, and none of the pictures but the cover.
+    const recent = (summary.recent || []).slice(0, 4).map(dated)
+    notifications.items = (notifications.items || []).map((n) => ({ ...n, when: ago(n.createdAt, input.language) }))
+    // Qt never loads these: the panel asks for local copies with the `pictures` action.
+    const pictures = [...new Set([summary.account?.avatar, resume?.cover, ...recent.map((work) => work.cover), ...notifications.items.map((n) => n.image), article?.cover].filter((url) => typeof url === 'string' && url.length <= 2048))]
     const snoozed = state.snooze?.userId === userId && state.snooze.until > Date.now()
     const diary = summary.diary ? { ...summary.diary, snoozed } : null
-    const snapshot = { signedIn: true, ...summary, resume, diary, tasks: tasks.items, scratchpad, notifications, article, draft: state.drafts[userId]?.text || '', pending: Boolean(state.drafts[userId]?.pending), errors, retryAfter: Math.max(0, ...values.filter(v => v.status === 'rejected').map(v => v.reason.retryAfter || 0)) }
+    const snapshot = { signedIn: true, ...summary, resume, recent, pictures, diary, tasks: tasks.items, scratchpad, notifications, article, draft: state.drafts[userId]?.text || '', pending: Boolean(state.drafts[userId]?.pending), errors, retryAfter: Math.max(0, ...values.filter(v => v.status === 'rejected').map(v => v.reason.retryAfter || 0)) }
     if (input.background === true) {
       const prefs = input.preferences || {}
       const previous = state.notifications?.userId === userId ? state.notifications : null
