@@ -1,9 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { mkdtemp, readdir, stat, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, stat, rm, utimes } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { baseUrl, destination, image, imageSize, request } from '../src/http.mjs'
 import { callbackHandler } from '../src/auth.mjs'
 import { ago } from '../src/bridge.mjs'
@@ -82,8 +83,15 @@ test('pictures are cached privately, once per URL, and one failure does not lose
     assert.equal(first[broken], '')
     assert.deepEqual(await cachedPictures(dir, [b], download), { [b]: first[b] })
     assert.deepEqual(downloads, [a, b, broken])
-    const covers = (await readdir(dir)).filter((f) => f.startsWith('cover-'))
-    assert.equal(covers.length, 1)
+    const cached = async () => (await readdir(dir)).filter((f) => f.startsWith('cover-'))
+    // Another monitor may still show `a`, so it stays until nobody asked for it in a day.
+    assert.equal((await cached()).length, 2)
+    const old = new Date(Date.now() - 2 * 86400000)
+    for (const url of [a, b]) await utimes(fileURLToPath(first[url]), old, old)
+    assert.deepEqual(await cachedPictures(dir, [b], download), { [b]: first[b] })
+    assert.deepEqual(downloads, [a, b, broken])
+    const covers = await cached()
+    assert.deepEqual(covers, [basename(first[b])])
     assert.equal((await stat(join(dir, covers[0]))).mode & 0o777, 0o600)
     assert.equal((await stat(dir)).mode & 0o777, 0o700)
   } finally { await rm(dir, { recursive: true, force: true }) }

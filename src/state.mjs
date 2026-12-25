@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { chmod, mkdir, readFile, readdir, writeFile, rename, open, rm, stat } from 'node:fs/promises'
+import { chmod, mkdir, readFile, readdir, writeFile, rename, open, rm, stat, utimes } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
@@ -20,17 +20,25 @@ async function writePrivate(dir, name, data) {
   await rename(temp, join(dir, name))
 }
 export const writeState = (dir, state) => writePrivate(dir, 'state.json', JSON.stringify(state))
-/** Downloads each picture once and maps its URL to a local file URL for Qt, or '' if it failed. Others are deleted. */
+/**
+ * Downloads each picture once and maps its URL to a local file URL for Qt, or '' if it failed.
+ * Files nobody asked for in a day are deleted: the panel on another monitor may still show the others.
+ */
 export async function cachedPictures(dir, urls, download) {
   const name = (url) => `cover-${createHash('sha256').update(url).digest('hex').slice(0, 32)}`
   const files = await Promise.all(urls.map(async (url) => {
     try {
-      if (!(await stat(join(dir, name(url))).catch(() => null))) await writePrivate(dir, name(url), await download(url))
-      return pathToFileURL(join(dir, name(url))).href
+      const file = join(dir, name(url))
+      const now = new Date()
+      await utimes(file, now, now).catch(async () => writePrivate(dir, name(url), await download(url)))
+      return pathToFileURL(file).href
     } catch { return '' }
   }))
-  const keep = new Set(urls.map(name))
-  for (const entry of await readdir(dir).catch(() => [])) if (entry.startsWith('cover-') && !keep.has(entry)) await rm(join(dir, entry), { force: true })
+  for (const entry of await readdir(dir).catch(() => [])) {
+    if (!entry.startsWith('cover-')) continue
+    const used = await stat(join(dir, entry)).catch(() => null)
+    if (used && used.mtimeMs < Date.now() - 86400000) await rm(join(dir, entry), { force: true })
+  }
   return Object.fromEntries(urls.map((url, index) => [url, files[index]]))
 }
 /** Serializes refresh-token rotation and local edits across monitors/processes. */

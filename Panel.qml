@@ -31,6 +31,8 @@ Panel {
   property bool allTasks: false
   // Remote picture URL to its local file, or "" when it could not be downloaded.
   property var pictures: ({})
+  // The URLs the picture helper was last started for.
+  property var askedPictures: []
   // Not bridge.running: that turns true only once the helper has started, and an
   // action invoked before then would replace the one being sent.
   property bool busy: false
@@ -40,13 +42,13 @@ Panel {
   readonly property int unread: snapshot.notifications ? snapshot.notifications.items.filter(function(n) { return !n.read }).length : 0
 
   function isQueued(action, id) {
-    return (busy ? [current] : []).concat(queue).some(function(q) { return q.action === action && q.id === id })
+    return (busy ? [current] : []).concat(queue).some(function(q) { return q.action === action && (q.id || q.path) === id })
   }
   function invoke(action, args) {
     if (Date.now() < nextRefresh && action !== "draft" && action !== "open") { errorCode = "rate_limited"; return }
     var item = Object.assign({action: action, userId: snapshot.userId, language: Commons.I18n.language}, args || {})
     // Buttons stay usable during a refresh, so a second click must not repeat the action.
-    if (action !== "draft" && isQueued(action, item.id)) return
+    if (action !== "draft" && isQueued(action, item.id || item.path)) return
     // Coalesce draft saves so typing cannot build an unbounded queue.
     if (action === "draft") queue = queue.filter(function(q) { return q.action !== "draft" })
     if (action === "refresh" && (busy || queue.length)) return
@@ -111,6 +113,7 @@ Panel {
   function picture(url) { return url && pictures[url] || "" }
   function fetchPictures() {
     if (pictureHelper.running || !(snapshot.pictures || []).some(function(url) { return !(url in pictures) })) return
+    askedPictures = snapshot.pictures
     pictureHelper.stdinEnabled = true
     pictureHelper.running = true
   }
@@ -129,8 +132,10 @@ Panel {
     id: pictureHelper
     command: bridge.command
     stdinEnabled: true
-    onStarted: { write(JSON.stringify({action: "pictures", urls: root.snapshot.pictures || []}) + "\n"); stdinEnabled = false }
+    onStarted: { write(JSON.stringify({action: "pictures", urls: root.askedPictures}) + "\n"); stdinEnabled = false }
     stdout: SplitParser { onRead: function(line) { try { root.pictures = JSON.parse(line).pictures || root.pictures } catch (_) {} } }
+    // A refresh meanwhile may have brought other pictures. Only then: a failing helper must not restart itself.
+    onRunningChanged: if (!running && (root.snapshot.pictures || []).some(function(url) { return root.askedPictures.indexOf(url) < 0 })) Qt.callLater(root.fetchPictures)
   }
   Timer { interval: 60000; repeat: true; running: root.snapshot.signedIn && root.setting("backgroundRefresh", true); onTriggered: root.refresh(true) }
   Component.onCompleted: refresh(false)
@@ -453,6 +458,8 @@ Panel {
                     focusable: true
                     tooltipText: strings.t("done")
                     Accessible.role: Accessible.CheckBox
+                    Accessible.checkable: true
+                    Accessible.checked: task.completing
                     Accessible.name: strings.t("done") + ": " + task.modelData.title
                     Accessible.onPressAction: clicked()
                     onClicked: root.invoke("taskComplete", {id: task.modelData.id, version: task.modelData.version})
