@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
+
+Tested on Omarchy 4.6.3. The shelf, avatar, diary week and streak, and notification and blog pictures appear once Literary Universe itself is updated to a version after 1.4.3. Until then the panel shows the latest cover, two diary days and placeholders.
 
 - Two-column dashboard with pictures: the cover of your latest work over a blurred copy of itself, a shelf with your next four works, your avatar, notification pictures and the blog banner. A narrow screen gets one column. A work without a cover gets a book cover with its title.
 - The diary shows the last seven days and your streak. Every day opens its entry.
@@ -10,6 +12,8 @@
 - Every action now looks like one: outlined buttons, an accent fill on the next step, accent "View" links and whole rows that open notifications and the blog article.
 - Tasks have a checkbox, a localized due date that turns red when overdue, and Enter adds one. Five tasks show at first, with a button for the rest.
 - Buttons work while the panel refreshes, show the result at once and never send the same action twice. An action started right after another is no longer lost. Ctrl+Enter saves a note even while a draft is being stored, and Tab leaves the note box.
+- Notes survive a lost connection, a rate limit and an account switch: one that could not be sent stays as a draft of the person who wrote it.
+- Panels on several monitors no longer send an older version of a note, send a note twice, or replace what was written on another monitor when a failed note is sent again.
 - Refreshing spins the refresh icon instead of pushing the panel down. Opening a page closes the panel.
 - The note box starts at two lines and grows with the note.
 - The snooze button says what it does and appears only while a desktop diary reminder can come.

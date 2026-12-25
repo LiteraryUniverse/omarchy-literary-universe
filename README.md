@@ -18,7 +18,7 @@ Requires a free [Literary Universe](https://literaryuniverse.com) account.
 
 ## Requirements
 
-Omarchy 4 Quattro with `qs.Commons.Translations` (tested on Omarchy 4.5.0, x86_64).
+Omarchy 4 Quattro with `qs.Commons.Translations` (tested on Omarchy 4.5.0 and 4.6.3, x86_64).
 The helper runs on Node.js 22 or later, found as `node` on the shell's `PATH`.
 It also uses `util-linux` (`flock`), `libsecret` (`secret-tool`) with a running
 Secret Service such as GNOME Keyring, `xdg-utils` (`xdg-open`) and `libnotify`
