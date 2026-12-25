@@ -49,8 +49,8 @@ Panel {
   }
   function rateLimited(action) { return Date.now() < nextRefresh && action !== "draft" && action !== "open" }
   function invoke(action, args) {
-    if (rateLimited(action)) { errorCode = "rate_limited"; return }
     var item = Object.assign({action: action, userId: snapshot.userId, language: Commons.I18n.language}, args || {})
+    if (rateLimited(action)) { errorCode = "rate_limited"; keepNote(item); return }
     // Buttons stay usable during a refresh, so a second click must not repeat the action.
     if (action !== "draft" && isQueued(action, item.id || item.path)) return
     // Coalesce draft saves so typing cannot build an unbounded queue.
@@ -59,13 +59,16 @@ Panel {
     queue = queue.concat([item])
     pump()
   }
+  // The helper stores a note before sending it. One that never got that far becomes a draft again.
+  function keepNote(item) { if (item.action === "capture" && !snapshot.pending) invoke("draft", {text: item.text, userId: item.userId}) }
   function pump() {
     if (busy || !queue.length) return
     current = queue[0]
     queue = queue.slice(1)
     // The wait may have started while this action was queued.
-    if (rateLimited(current.action)) { errorCode = "rate_limited"; Qt.callLater(pump); return }
-    errorCode = ""
+    if (rateLimited(current.action)) { errorCode = "rate_limited"; keepNote(current); Qt.callLater(pump); return }
+    // Storing a draft says nothing about the action that failed before it.
+    if (current.action !== "draft") errorCode = ""
     busy = true
     bridge.stdinEnabled = true
     bridge.running = true
@@ -87,7 +90,7 @@ Panel {
         if (editor) { loadingDraft = true; editor.text = ""; loadingDraft = false }
         dirtyDraft = false
       }
-      else errorCode = result.error
+      else { errorCode = result.error; if (!result.pending) keepNote(current) }
       if (result.pending) snapshot = Object.assign({}, snapshot, {pending: true})
       if (result.retryAfter) nextRefresh = Date.now() + result.retryAfter * 1000
       return
@@ -257,6 +260,8 @@ Panel {
           }
           GridLayout {
             visible: root.snapshot.signedIn
+            // A hidden field would keep the focus and take what is typed after the session expired.
+            enabled: root.snapshot.signedIn
             Layout.fillWidth: true
             Layout.topMargin: Style.spacing.md
             columns: panel.wide ? 2 : 1
@@ -428,7 +433,7 @@ Panel {
                 Component.onCompleted: { root.loadingDraft = true; text = root.snapshot.draft || ""; root.loadingDraft = false }
                 onTextChanged: if (!root.loadingDraft && root.snapshot.signedIn) { root.dirtyDraft = true; draftTimer.restart() }
                 Keys.onTabPressed: nextItemInFocusChain().forceActiveFocus(Qt.TabFocusReason)
-                Keys.onPressed: function(event) { if (saveCapture.enabled && event.key === Qt.Key_Return && event.modifiers & Qt.ControlModifier) { saveCapture.clicked(); event.accepted = true } }
+                Keys.onPressed: function(event) { if (saveCapture.enabled && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && event.modifiers & Qt.ControlModifier) { saveCapture.clicked(); event.accepted = true } }
                 Timer { id: draftTimer; interval: 400; onTriggered: root.invoke("draft", {text: capture.text}) }
               }
               RowLayout {
