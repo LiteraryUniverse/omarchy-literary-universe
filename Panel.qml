@@ -54,13 +54,15 @@ Panel {
     // Buttons stay usable during a refresh, so a second click must not repeat the action.
     if (action !== "draft" && isQueued(action, item.id || item.path)) return
     // Coalesce draft saves so typing cannot build an unbounded queue.
-    if (action === "draft") queue = queue.filter(function(q) { return q.action !== "draft" })
+    if (action === "draft") queue = queue.filter(function(q) { return q.action !== "draft" || q.userId !== item.userId })
     if (action === "refresh" && (busy || queue.length)) return
     queue = queue.concat([item])
     pump()
   }
   // The helper stores a note before sending it. One that never got that far becomes a draft again.
-  function keepNote(item) { if (item.action === "capture" && !snapshot.pending) invoke("draft", {text: item.text, userId: item.userId}) }
+  function keepNote(item) { if (item.action === "capture" && !(snapshot.pending && snapshot.userId === item.userId)) invoke("draft", {text: item.text, userId: item.userId}) }
+  // The account may change while someone types. Their text goes to their own draft.
+  function keepTyping() { if (dirtyDraft && editor && snapshot.userId) invoke("draft", {text: editor.text, userId: snapshot.userId}) }
   function pump() {
     if (busy || !queue.length) return
     current = queue[0]
@@ -84,8 +86,7 @@ Panel {
     try { result = JSON.parse(line) } catch (_) { errorCode = "response"; return }
     if (result.error) {
       if (result.error === "signed_out") {
-        // Save the outgoing account's unsent typing before removing its view.
-        if (!result.pending && dirtyDraft && editor && snapshot.userId) invoke("draft", {text: editor.text, userId: snapshot.userId})
+        if (!result.pending) keepTyping()
         snapshot = {signedIn: false}
         if (editor) { loadingDraft = true; editor.text = ""; loadingDraft = false }
         dirtyDraft = false
@@ -97,9 +98,10 @@ Panel {
     }
     // Keep the panel until the browser has the page, then get out of its way.
     if (result.ok) { close(); return }
-    if (result.draftSaved) { dirtyDraft = (editor && editor.text !== current.text) || queue.some(function(q) { return q.action === "draft" }); return }
+    if (result.draftSaved) { if (current.userId === snapshot.userId) dirtyDraft = (editor && editor.text !== current.text) || queue.some(function(q) { return q.action === "draft" && q.userId === snapshot.userId }); return }
     if (result.signedIn !== undefined) {
       var accountChanged = snapshot.userId !== result.userId
+      if (accountChanged && !snapshot.pending) keepTyping()
       if (accountChanged || !result.signedIn) accountMenuOpen = allTasks = false
       if (result.signedIn && taskOwner && taskOwner !== result.userId) { if (panel.loadedContent) panel.loadedContent.taskEditor.text = ""; taskId = taskOwner = "" }
       snapshot = result
@@ -434,7 +436,7 @@ Panel {
                 onTextChanged: if (!root.loadingDraft && root.snapshot.signedIn) { root.dirtyDraft = true; draftTimer.restart() }
                 Keys.onTabPressed: nextItemInFocusChain().forceActiveFocus(Qt.TabFocusReason)
                 Keys.onPressed: function(event) { if (saveCapture.enabled && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && event.modifiers & Qt.ControlModifier) { saveCapture.clicked(); event.accepted = true } }
-                Timer { id: draftTimer; interval: 400; onTriggered: root.invoke("draft", {text: capture.text}) }
+                Timer { id: draftTimer; interval: 400; onTriggered: if (root.dirtyDraft) root.invoke("draft", {text: capture.text}) }
               }
               RowLayout {
                 Layout.fillWidth: true
