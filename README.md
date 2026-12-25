@@ -117,7 +117,7 @@ The plugin talks only to `literaryuniverse.com` (or the loopback origin you set
 for testing) and, for pictures, the HTTPS addresses LU gives for your avatar, the
 covers of your recent works, your latest notifications and the blog article. The
 helper downloads each once with size and dimension limits, the panel shows the
-private local copy, and copies that are no longer shown are deleted.
+private local copy, and a copy not used for a day is deleted.
 
 Tokens live in the OS keyring under `literary-universe-omarchy`. Capture drafts
 are stored per account under `$XDG_STATE_HOME/literary-universe-omarchy` (default

@@ -89,7 +89,7 @@ export async function run(input, base = baseUrl(process.env.LU_COMPANION_URL)) {
     const recent = (summary.recent || []).slice(0, 4).map(dated)
     notifications.items = (notifications.items || []).map((n) => ({ ...n, when: ago(n.createdAt, input.language) }))
     // Qt never loads these: the panel asks for local copies with the `pictures` action.
-    const pictures = [...new Set([summary.account?.avatar, resume?.cover, ...recent.map((work) => work.cover), ...notifications.items.map((n) => n.image), article?.cover].filter((url) => typeof url === 'string' && url.length <= 2048))]
+    const pictures = [...new Set([summary.account?.avatar, resume?.cover, ...recent.map((work) => work.cover), ...notifications.items.map((n) => n.image), article?.cover].filter((url) => typeof url === 'string' && url.length <= 2048))].slice(0, 20)
     const snoozed = state.snooze?.userId === userId && state.snooze.until > Date.now()
     const diary = summary.diary ? { ...summary.diary, snoozed } : null
     const snapshot = { signedIn: true, ...summary, resume, recent, pictures, diary, tasks: tasks.items, scratchpad, notifications, article, draft: state.drafts[userId]?.text || '', pending: Boolean(state.drafts[userId]?.pending), errors, retryAfter: Math.max(0, ...values.filter(v => v.status === 'rejected').map(v => v.reason.retryAfter || 0)) }

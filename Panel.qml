@@ -27,6 +27,9 @@ Panel {
   property bool loadingDraft: false
   property bool dirtyDraft: false
   property string taskId: ""
+  // Who typed the unsent task. It must not show up for another account.
+  property string taskOwner: ""
+  readonly property bool addingTask: isQueued("taskAdd", taskId)
   property bool accountMenuOpen: false
   property bool allTasks: false
   // Remote picture URL to its local file, or "" when it could not be downloaded.
@@ -44,8 +47,9 @@ Panel {
   function isQueued(action, id) {
     return (busy ? [current] : []).concat(queue).some(function(q) { return q.action === action && (q.id || q.path) === id })
   }
+  function rateLimited(action) { return Date.now() < nextRefresh && action !== "draft" && action !== "open" }
   function invoke(action, args) {
-    if (Date.now() < nextRefresh && action !== "draft" && action !== "open") { errorCode = "rate_limited"; return }
+    if (rateLimited(action)) { errorCode = "rate_limited"; return }
     var item = Object.assign({action: action, userId: snapshot.userId, language: Commons.I18n.language}, args || {})
     // Buttons stay usable during a refresh, so a second click must not repeat the action.
     if (action !== "draft" && isQueued(action, item.id || item.path)) return
@@ -59,6 +63,8 @@ Panel {
     if (busy || !queue.length) return
     current = queue[0]
     queue = queue.slice(1)
+    // The wait may have started while this action was queued.
+    if (rateLimited(current.action)) { errorCode = "rate_limited"; Qt.callLater(pump); return }
     errorCode = ""
     busy = true
     bridge.stdinEnabled = true
@@ -92,6 +98,7 @@ Panel {
     if (result.signedIn !== undefined) {
       var accountChanged = snapshot.userId !== result.userId
       if (accountChanged || !result.signedIn) accountMenuOpen = allTasks = false
+      if (result.signedIn && taskOwner && taskOwner !== result.userId) { if (panel.loadedContent) panel.loadedContent.taskEditor.text = ""; taskId = taskOwner = "" }
       snapshot = result
       fetchPictures()
       if (result.errors && result.errors.length) errorCode = "unavailable: " + result.errors.join(", ")
@@ -148,7 +155,7 @@ Panel {
       pictures = loaded
       refresh(false)
     }
-    else if (dirtyDraft && editor && snapshot.userId && !snapshot.pending && !(busy && current.action === "capture"))
+    else if (dirtyDraft && editor && snapshot.userId && !snapshot.pending && !isQueued("capture"))
       invoke("draft", {text: editor.text})
   }
 
@@ -223,7 +230,7 @@ Panel {
             Layout.fillWidth: true
             spacing: Style.spacing.lg
             LuLogo { color: Commons.Color.accent; Layout.preferredWidth: Style.space(28); Layout.preferredHeight: Style.space(28) }
-            PlainText { text: "Literary Universe"; font.pixelSize: Style.font.title; font.bold: true; maximumLineCount: 1; elide: Text.ElideRight; Layout.fillWidth: true }
+            PlainText { text: "Literary Universe"; font.pixelSize: Style.font.title; font.bold: true; horizontalAlignment: Text.AlignLeft; maximumLineCount: 1; elide: Text.ElideRight; Layout.fillWidth: true }
             PlainText { text: (root.snapshot.account ? root.snapshot.account.username : root.snapshot.userId) || ""; color: root.dim; maximumLineCount: 1; elide: Text.ElideRight; Layout.maximumWidth: Style.space(panel.wide ? 300 : 120) }
             Picture { visible: !!root.snapshot.account && !!root.snapshot.account.avatar; source: visible ? root.picture(root.snapshot.account.avatar) : ""; radius: width / 2; Layout.preferredWidth: Style.space(28); Layout.preferredHeight: Style.space(28) }
             ActionButton { iconText: "󰑐"; iconSpinning: root.busy; tooltipText: strings.t(root.busy ? "loading" : "refresh"); bordered: false; onClicked: root.refresh(false) }
@@ -270,6 +277,8 @@ Panel {
                 Item {
                   anchors.fill: parent
                   clip: true
+                  layer.enabled: Style.cornerRadius > 0
+                  layer.effect: MultiEffect { maskEnabled: true; maskSource: heroMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 }
                   Rectangle { anchors.fill: parent; color: Style.selectedAccentFill }
                   Picture {
                     anchors { fill: parent; margins: -Style.space(24) }
@@ -281,8 +290,9 @@ Panel {
                   }
                   // Keeps the text readable on any cover and any theme.
                   Rectangle { anchors.fill: parent; color: Util.alpha(Commons.Color.popups.background, 0.62) }
-                  Rectangle { anchors.fill: parent; color: "transparent"; border.width: 1; border.color: Util.alpha(Commons.Color.popups.text, 0.2) }
+                  Rectangle { anchors.fill: parent; radius: Style.cornerRadius; color: "transparent"; border.width: 1; border.color: Util.alpha(Commons.Color.popups.text, 0.2) }
                 }
+                Rectangle { id: heroMask; anchors.fill: parent; radius: Style.cornerRadius; visible: false; layer.enabled: Style.cornerRadius > 0 }
                 RowLayout {
                   id: heroRow
                   anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Style.spacing.xxl }
@@ -309,7 +319,7 @@ Panel {
                   PictureLink {
                     required property var modelData
                     // From the shelf, because rounding gives neighbors different widths.
-                    pictureHeight: Math.round((shelf.width - shelf.spacing * 3) / 4 * 1.5)
+                    pictureHeight: Math.max(0, Math.round((shelf.width - shelf.spacing * 3) / 4 * 1.5))
                     source: root.picture(modelData.cover)
                     cover: modelData.title
                     text: modelData.title
@@ -408,7 +418,7 @@ Panel {
                 font.pixelSize: Style.font.body
                 placeholderText: strings.t("capture")
                 placeholderTextColor: Qt.darker(Commons.Color.popups.text, 1.6)
-                enabled: !root.snapshot.pending && !(root.busy && root.current.action === "capture")
+                enabled: !root.snapshot.pending && !root.isQueued("capture")
                 background: BorderSurface {
                   id: captureBorder
                   color: Style.controlFill(capture.activeFocus, capture.hovered, Commons.Color.popups.text, Commons.Color.accent)
@@ -417,6 +427,7 @@ Panel {
                 }
                 Component.onCompleted: { root.loadingDraft = true; text = root.snapshot.draft || ""; root.loadingDraft = false }
                 onTextChanged: if (!root.loadingDraft && root.snapshot.signedIn) { root.dirtyDraft = true; draftTimer.restart() }
+                Keys.onTabPressed: nextItemInFocusChain().forceActiveFocus(Qt.TabFocusReason)
                 Keys.onPressed: function(event) { if (saveCapture.enabled && event.key === Qt.Key_Return && event.modifiers & Qt.ControlModifier) { saveCapture.clicked(); event.accepted = true } }
                 Timer { id: draftTimer; interval: 400; onTriggered: root.invoke("draft", {text: capture.text}) }
               }
@@ -430,14 +441,14 @@ Panel {
                   horizontalAlignment: Text.AlignRight
                   Layout.fillWidth: true
                 }
-                ActionButton { id: saveCapture; text: strings.t("add"); iconText: "󰐕"; iconSize: Style.font.body; primary: ready; ready: capture.text.trim() !== ""; enabled: ready && !root.busy; onClicked: { draftTimer.stop(); root.invoke("capture", {text: capture.text}) } }
+                ActionButton { id: saveCapture; text: strings.t("add"); iconText: "󰐕"; iconSize: Style.font.body; primary: ready; ready: capture.text.trim() !== "" && !root.isQueued("capture"); onClicked: { draftTimer.stop(); root.invoke("capture", {text: capture.text}) } }
               }
               SectionHeader { title: strings.t("tasks"); linkText: strings.t("open"); onClicked: root.openPath("/user/tasks") }
               RowLayout {
                 Layout.fillWidth: true
                 spacing: Style.spacing.controlGap
-                TextField { id: newTask; foreground: Commons.Color.popups.text; Layout.fillWidth: true; maximumLength: 500; placeholderText: strings.t("taskAdd"); onTextEdited: root.taskId = ""; onAccepted: if (addTask.ready) addTask.clicked() }
-                ActionButton { id: addTask; text: strings.t("add"); iconText: "󰐕"; iconSize: Style.font.body; primary: ready; ready: newTask.text.trim() !== ""; onClicked: root.invoke("taskAdd", {id: root.taskId || (root.taskId = "desktop-" + Date.now() + "-" + Math.random().toString(36).slice(2)), text: newTask.text}) }
+                TextField { id: newTask; foreground: Commons.Color.popups.text; Layout.fillWidth: true; maximumLength: 500; placeholderText: strings.t("taskAdd"); readOnly: root.addingTask; onTextEdited: { root.taskId = ""; root.taskOwner = root.snapshot.userId || "" } onAccepted: if (addTask.ready) addTask.clicked() }
+                ActionButton { id: addTask; text: strings.t("add"); iconText: "󰐕"; iconSize: Style.font.body; primary: ready; ready: newTask.text.trim() !== "" && !root.addingTask; onClicked: root.invoke("taskAdd", {id: root.taskId || (root.taskId = "desktop-" + Date.now() + "-" + Math.random().toString(36).slice(2)), text: newTask.text}) }
               }
               Repeater {
                 model: (root.snapshot.tasks || []).slice(0, root.allTasks ? undefined : root.shownTasks)
@@ -452,8 +463,8 @@ Panel {
                     iconText: task.completing ? "󰄲" : "󰄱"
                     fontSize: Style.font.iconLarge
                     // Line the box itself up with the text above, not its hit area.
-                    Layout.leftMargin: Commons.I18n.rightToLeft ? 0 : -Math.floor((size - fontSize) / 2)
-                    Layout.rightMargin: Commons.I18n.rightToLeft ? -Math.floor((size - fontSize) / 2) : 0
+                    // Mirroring swaps the side in RTL.
+                    Layout.leftMargin: -Math.floor((size - fontSize) / 2)
                     foreground: Commons.Color.accent
                     focusable: true
                     tooltipText: strings.t("done")
@@ -480,7 +491,7 @@ Panel {
                 Layout.fillWidth: true
                 iconText: root.allTasks ? "󰅃" : "󰅀"
                 text: root.allTasks ? "" : "+" + Commons.I18n.formatNumber(hidden)
-                Accessible.name: strings.t("open") + ": " + strings.t("tasks") + " " + text
+                Accessible.name: strings.t("tasks") + " " + text
                 bordered: false
                 onClicked: root.allTasks = !root.allTasks
               }
@@ -496,7 +507,7 @@ Panel {
                   Layout.fillWidth: true
                   Layout.fillHeight: false
                   LinkRow { pictured: true; picture: root.picture(notification.modelData.image); text: notification.modelData.title; detail: notification.modelData.when || ""; unread: notification.unread; onClicked: root.openPath(notification.modelData.path) }
-                  ActionButton { visible: notification.unread; Layout.fillHeight: true; iconText: "󰄬"; tooltipText: strings.t("read"); onClicked: root.invoke("read", {id: notification.modelData.id}) }
+                  ActionButton { visible: notification.unread; Layout.fillHeight: true; iconText: "󰄬"; tooltipText: strings.t("read"); Accessible.name: tooltipText + ": " + notification.modelData.title; onClicked: root.invoke("read", {id: notification.modelData.id}) }
                 }
               }
               Loader { active: !panel.wide; visible: active; sourceComponent: blogSection; Layout.fillWidth: true }
