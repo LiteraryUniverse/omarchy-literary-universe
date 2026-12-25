@@ -50,6 +50,8 @@ Panel {
   function rateLimited(action) { return Date.now() < nextRefresh && action !== "draft" && action !== "open" }
   function invoke(action, args) {
     var item = Object.assign({action: action, userId: snapshot.userId, language: Commons.I18n.language}, args || {})
+    // Whether the note was changed here since it was last stored as a draft.
+    if (action === "capture") item.unsaved = dirtyDraft
     if (rateLimited(action)) { errorCode = "rate_limited"; keepNote(item); return }
     // Buttons stay usable during a refresh, so a second click must not repeat the action.
     if (action !== "draft" && isQueued(action, item.id || item.path)) return
@@ -59,8 +61,9 @@ Panel {
     queue = queue.concat([item])
     pump()
   }
-  // The helper stores a note before sending it. One that never got that far becomes a draft again.
-  function keepNote(item) { if (item.action === "capture" && !(snapshot.pending && snapshot.userId === item.userId)) invoke("draft", {text: item.text, userId: item.userId}) }
+  // The helper stores a note before sending it. One that never got that far becomes a draft again,
+  // unless it already is one: another monitor may have a newer version by now.
+  function keepNote(item) { if (item.unsaved && !(snapshot.pending && snapshot.userId === item.userId)) invoke("draft", {text: item.text, userId: item.userId}) }
   // The account may change while someone types. Their text goes to their own draft.
   function keepTyping() { if (dirtyDraft && editor && snapshot.userId) invoke("draft", {text: editor.text, userId: snapshot.userId}) }
   function pump() {
@@ -102,6 +105,8 @@ Panel {
     if (result.signedIn !== undefined) {
       var accountChanged = snapshot.userId !== result.userId
       if (accountChanged && !snapshot.pending) keepTyping()
+      // Another monitor may have changed or sent the note that is waiting here. Send what is stored now, if anything.
+      if (!accountChanged) queue = queue.map(function(q) { return q.action === "capture" && !q.unsaved ? Object.assign({}, q, {text: result.draft || ""}) : q }).filter(function(q) { return q.action !== "capture" || q.text })
       if (accountChanged || !result.signedIn) accountMenuOpen = allTasks = false
       if (result.signedIn && taskOwner && taskOwner !== result.userId) { if (panel.loadedContent) panel.loadedContent.taskEditor.text = ""; taskId = taskOwner = "" }
       snapshot = result
