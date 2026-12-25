@@ -17,9 +17,11 @@
   "capture": "메모 추가",
   "pending": "보류 중",
   "unavailable": "이용 불가",
-  "snooze": "30′",
+  "snooze": "30분 후 알림",
   "start": "글쓰기 시작",
   "messageBanner": "새 메시지",
   "releaseBanner": "새 챕터 또는 업데이트",
-  "noNotifications": "알림이 없습니다"
+  "noNotifications": "알림이 없습니다",
+  "taskAdd": "작업 추가",
+  "today": "오늘"
 }

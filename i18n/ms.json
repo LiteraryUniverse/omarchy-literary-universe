@@ -17,9 +17,11 @@
   "capture": "Tambah nota",
   "pending": "Menunggu",
   "unavailable": "Tidak tersedia",
-  "snooze": "30′",
+  "snooze": "Ingatkan saya dalam 30 minit",
   "start": "Mula menulis",
   "messageBanner": "Mesej baharu",
   "releaseBanner": "Bab baharu atau kemas kini",
-  "noNotifications": "Tiada pemberitahuan"
+  "noNotifications": "Tiada pemberitahuan",
+  "taskAdd": "Tambah tugas",
+  "today": "Hari ini"
 }

@@ -5,10 +5,19 @@ import { promisify } from 'node:util'
 import { pathToFileURL } from 'node:url'
 import { ApiError, baseUrl, destination, image, request } from './http.mjs'
 import { accessToken, login, logout } from './auth.mjs'
-import { stateDirectory, readState, writeState, withLock, plainMarkup, pendingNotifications, cachedCover } from './state.mjs'
+import { stateDirectory, readState, writeState, withLock, plainMarkup, pendingNotifications, cachedPictures } from './state.mjs'
 const exec = promisify(execFile)
-const allowed = new Set(['refresh', 'login', 'logout', 'draft', 'capture', 'taskAdd', 'taskComplete', 'read', 'snooze', 'open'])
+const allowed = new Set(['refresh', 'login', 'logout', 'draft', 'capture', 'taskAdd', 'taskComplete', 'read', 'snooze', 'open', 'pictures'])
 const text = (s, max = 20000) => { if (typeof s !== 'string' || s.length > max) throw new ApiError('input'); return s }
+/** "2 hours ago" in the shell's language. Qt has no relative dates. */
+export function ago(value, language, now = Date.now()) {
+  const seconds = (Date.parse(value) - now) / 1000
+  if (!Number.isFinite(seconds)) return ''
+  const [unit, size] = [['year', 31536000], ['month', 2592000], ['week', 604800], ['day', 86400], ['hour', 3600], ['minute', 60]].find(([, size]) => Math.abs(seconds) >= size) || ['minute', 60]
+  let format
+  try { format = new Intl.RelativeTimeFormat(language, { numeric: 'auto' }) } catch { format = new Intl.RelativeTimeFormat('en', { numeric: 'auto' }) }
+  return format.format(Math.min(0, Math.trunc(seconds / size)), unit)
+}
 async function notify(label) {
   // The shell's notification service owns Do Not Disturb. Never bypass it.
   // argv is visible to other local processes, so banners carry only a fixed UI label, never LU content.
@@ -18,16 +27,22 @@ export async function run(input, base = baseUrl(process.env.LU_COMPANION_URL)) {
   if (!input || !allowed.has(input.action)) throw new ApiError('input')
   if (input.action === 'open') { await exec('xdg-open', [destination(base, input.path)], { timeout: 5000 }); return { ok: true } }
   const dir = stateDirectory(base)
+  // Outside the lock: a slow picture must not hold up notes or tasks, and each file is written atomically.
+  if (input.action === 'pictures') {
+    if (!Array.isArray(input.urls) || input.urls.length > 20) throw new ApiError('input')
+    return { pictures: await cachedPictures(dir, input.urls.map((url) => text(url, 2048)), (url) => image(url, base)) }
+  }
   return withLock(dir, async () => {
     let state = await readState(dir)
     state.drafts ??= {}
     if (input.action === 'login') { await login(base); input = { ...input, action: 'refresh' } }
     if (input.action === 'logout') { await logout(base); delete state.userId; delete state.snapshot; await writeState(dir, state); return { signedIn: false } }
     if (input.action === 'draft') {
-      if (!state.userId || input.userId !== state.userId) throw new ApiError('signed_out')
-      const draft = state.drafts[state.userId] || { id: randomUUID(), text: '' }
+      // Kept for whoever wrote it, even if another monitor has switched accounts since.
+      if (typeof input.userId !== 'string' || !input.userId) throw new ApiError('signed_out')
+      const draft = state.drafts[input.userId] || { id: randomUUID(), text: '' }
       if (draft.pending) throw new ApiError('pending_capture')
-      state.drafts[state.userId] = { ...draft, text: text(input.text) }
+      state.drafts[input.userId] = { ...draft, text: text(input.text) }
       await writeState(dir, state)
       return { draftSaved: true }
     }
@@ -39,15 +54,23 @@ export async function run(input, base = baseUrl(process.env.LU_COMPANION_URL)) {
     const draft = state.drafts[userId] || { id: randomUUID(), text: '' }
     if (input.action !== 'refresh' && input.userId !== userId) throw new ApiError('account_changed')
     state.userId = userId
-    if (input.action === 'capture') {
-      // Persist before sending. If the connection drops after commit, retry the same UUID/text.
-      if (!draft.pending) { draft.text = text(input.text).trim(); draft.pending = true }
-      if (!draft.text) throw new ApiError('input')
-      state.drafts[userId] = draft
-      await writeState(dir, state)
-      try { await api('/capture', { id: draft.id, text: draft.text }) } catch (error) { return { error: error.code || 'unavailable', pending: true, retryAfter: error.retryAfter || 0 } }
-      state.drafts[userId] = { id: randomUUID(), text: '' }
-      await writeState(dir, state)
+    // A retry finishes one interrupted note. If another monitor already did, there is only the refresh left.
+    const finished = input.retry === true && input.unsaved === false && !draft.pending
+    if (input.action === 'capture' && !finished) {
+      // Text not changed on this panel may be older than the draft another monitor stored, or already sent. The draft decides.
+      const note = (input.unsaved === false ? draft.text : text(input.text)).trim()
+      if (!draft.pending) draft.text = note
+      if (!draft.text && input.unsaved !== false) throw new ApiError('input')
+      if (draft.text) {
+        // Persist before sending. If the connection drops after commit, retry the same UUID/text.
+        draft.pending = true
+        state.drafts[userId] = draft
+        await writeState(dir, state)
+        try { await api('/capture', { id: draft.id, text: draft.text }) } catch (error) { return { error: error.code || 'unavailable', pending: true, draft: draft.text, retryAfter: error.retryAfter || 0 } }
+        // That may have been another monitor's interrupted note. The one typed here is then the new draft.
+        state.drafts[userId] = { id: randomUUID(), text: note === draft.text ? '' : note }
+        await writeState(dir, state)
+      }
     } else if (input.action === 'taskAdd') {
       await api('/tasks', { action: 'add', itemId: text(input.id, 100), fields: { title: text(input.text, 500) } })
     } else if (input.action === 'taskComplete') {
@@ -69,17 +92,23 @@ export async function run(input, base = baseUrl(process.env.LU_COMPANION_URL)) {
     const article = value(2, 'article', state.article || null)
     const tasks = value(3, 'tasks', { items: [] })
     if (values[2].status === 'fulfilled') state.article = article
-    // Qt never loads a remote URL: covers are fetched with limits and shown from the private state directory.
-    const cover = summary.resume?.cover ? await cachedCover(dir, summary.resume.cover, image).catch(() => null) : null
-    const resume = summary.resume ? { ...summary.resume, cover } : null
-    const snapshot = { signedIn: true, ...summary, resume, tasks: tasks.items, scratchpad, notifications, article, draft: state.drafts[userId]?.text || '', pending: Boolean(state.drafts[userId]?.pending), errors, retryAfter: Math.max(0, ...values.filter(v => v.status === 'rejected').map(v => v.reason.retryAfter || 0)) }
+    const dated = (work) => ({ ...work, when: ago(work.workedAt, input.language) })
+    const resume = summary.resume ? dated(summary.resume) : null
+    // LU servers without the shelf send no `recent`, and none of the pictures but the cover.
+    const recent = (summary.recent || []).slice(0, 4).map(dated)
+    notifications.items = (notifications.items || []).map((n) => ({ ...n, when: ago(n.createdAt, input.language) }))
+    // Qt never loads these: the panel asks for local copies with the `pictures` action.
+    const pictures = [...new Set([summary.account?.avatar, resume?.cover, ...recent.map((work) => work.cover), ...notifications.items.map((n) => n.image), article?.cover].filter((url) => typeof url === 'string' && url.length <= 2048))].slice(0, 20)
+    const snoozed = state.snooze?.userId === userId && state.snooze.until > Date.now()
+    const diary = summary.diary ? { ...summary.diary, snoozed } : null
+    const snapshot = { signedIn: true, ...summary, resume, recent, pictures, diary, tasks: tasks.items, scratchpad, notifications, article, draft: state.drafts[userId]?.text || '', pending: Boolean(state.drafts[userId]?.pending), errors, retryAfter: Math.max(0, ...values.filter(v => v.status === 'rejected').map(v => v.reason.retryAfter || 0)) }
     if (input.background === true) {
       const prefs = input.preferences || {}
       const previous = state.notifications?.userId === userId ? state.notifications : null
       const fresh = pendingNotifications(previous, notifications.items || [])
       if (prefs.messages === true && fresh.some((n) => n.category === 'new-message')) await notify(input.messageLabel || 'New message')
       if (prefs.releases === true && fresh.some((n) => ['new-chapter', 'story-finished', 'changelog'].includes(n.category))) await notify(input.releaseLabel || 'New release')
-      if (prefs.diary === true && summary.diary?.due && state.diaryShown !== `${userId}:${summary.diary.date}` && !(state.snooze?.userId === userId && state.snooze.until > Date.now())) {
+      if (prefs.diary === true && summary.diary?.due && state.diaryShown !== `${userId}:${summary.diary.date}` && !snoozed) {
         await notify(input.diaryLabel || 'Diary')
         state.diaryShown = `${userId}:${summary.diary.date}`
       }

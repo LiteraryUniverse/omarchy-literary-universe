@@ -7,14 +7,18 @@ authentication, scopes and rate limits before parsing a body.
 
 | Method and path | Scope | Result / request |
 | --- | --- | --- |
-| GET `/api/companion/v1/summary` | `companion:read` | `userId`, `account.username`, `resume` (`title`, internal `path`, HTTPS `cover` or null), `diary` (`date`, `due`, `complete`, `entries`: today and yesterday with `date`, internal `path`, `started`) |
+| GET `/api/companion/v1/summary` | `companion:read` | `userId`, `account` (`username`, `avatar`), `resume` (`title`, internal `path`, `cover`, `workedAt`) or null, `recent`: up to four further works in the same shape, `diary` (`date`, `due`, `complete`, `streak`, `week`: the last seven days with `date`, internal `path`, `started`, newest first; `entries`: the first two of them) |
 | GET `/api/companion/v1/scratchpad` | `scratchpad:read` | Last 20,000 characters as `text`, `updatedAt`; derives missing text from rich documents or legacy HTML |
 | POST `/api/companion/v1/capture` | `scratchpad:write` | `{id: UUID, text}`; append up to 20,000 characters, preserve formatting, deduplicate the latest 100 capture IDs |
 | GET `/api/companion/v1/tasks` | `tasks:read` | `items`: up to 100 unfinished personal tasks (`id`, `title`, `version`, optional `dueDate`) |
 | POST `/api/companion/v1/tasks` | `tasks:write` | `add` with `itemId` and `fields.title`, or `complete` with `itemId`, `version`, `completed`; the server assigns the personal list |
-| GET `/api/companion/v1/notifications` | `notifications:read` | `available`, latest three non-archived, non-snoozed `items`, including read items (`id`, `title`, `read`, `createdAt`, `category`, internal `path`), `hasMore` |
+| GET `/api/companion/v1/notifications` | `notifications:read` | `available`, latest three non-archived, non-snoozed `items`, including read items (`id`, `title`, `read`, `createdAt`, `category`, `image`, internal `path`), `hasMore` |
 | POST `/api/companion/v1/notifications/read` | `notifications:write` | `{id}`; subscriber identity is derived on the server |
-| GET `/api/companion/v1/article` | `companion:read` | Latest official blog article (`title`, `publishedAt`, internal `path`) or null |
+| GET `/api/companion/v1/article` | `companion:read` | Latest official blog article (`title`, `intro`, `cover`, `publishedAt`, internal `path`) or null |
+
+Every picture (`avatar`, `cover`, `image`) is an absolute HTTPS URL or null.
+`avatar`, `workedAt`, `recent`, `streak`, `week`, `image`, `intro` and the article
+`cover` came later: a client must work without them.
 
 Each permission is independent: read does not imply write, and write does not
 imply read. A task-sync client such as a future Todoist integration can request

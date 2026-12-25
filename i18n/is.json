@@ -17,9 +17,11 @@
   "capture": "Bæta við glósu",
   "pending": "Í bið",
   "unavailable": "Ekki í boði",
-  "snooze": "30′",
+  "snooze": "Minna mig á eftir 30 mínútur",
   "start": "Byrja að skrifa",
   "messageBanner": "Ný skilaboð",
   "releaseBanner": "Nýr kafli eða uppfærsla",
-  "noNotifications": "Engar tilkynningar"
+  "noNotifications": "Engar tilkynningar",
+  "taskAdd": "Bæta við verkefni",
+  "today": "Í dag"
 }

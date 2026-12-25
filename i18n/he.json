@@ -17,9 +17,11 @@
   "capture": "הוספת הערה",
   "pending": "בהמתנה",
   "unavailable": "לא זמין",
-  "snooze": "30′",
+  "snooze": "להזכיר לי בעוד 30 דקות",
   "start": "התחלת כתיבה",
   "messageBanner": "הודעה חדשה",
   "releaseBanner": "פרק חדש או עדכון",
-  "noNotifications": "אין התראות"
+  "noNotifications": "אין התראות",
+  "taskAdd": "הוספת משימה",
+  "today": "היום"
 }

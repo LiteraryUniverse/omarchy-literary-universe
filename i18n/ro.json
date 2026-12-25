@@ -17,9 +17,11 @@
   "capture": "Adaugă o notă",
   "pending": "În așteptare",
   "unavailable": "Indisponibil",
-  "snooze": "30′",
+  "snooze": "Amintește-mi peste 30 de minute",
   "start": "Începe să scrii",
   "messageBanner": "Mesaj nou",
   "releaseBanner": "Capitol nou sau actualizare",
-  "noNotifications": "Nicio notificare"
+  "noNotifications": "Nicio notificare",
+  "taskAdd": "Adaugă o sarcină",
+  "today": "Astăzi"
 }

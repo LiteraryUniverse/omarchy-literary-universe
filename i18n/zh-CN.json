@@ -17,9 +17,11 @@
   "capture": "添加笔记",
   "pending": "待处理",
   "unavailable": "不可用",
-  "snooze": "30′",
+  "snooze": "30 分钟后提醒我",
   "start": "开始写作",
   "messageBanner": "新消息",
   "releaseBanner": "新章节或更新",
-  "noNotifications": "没有通知"
+  "noNotifications": "没有通知",
+  "taskAdd": "添加任务",
+  "today": "今天"
 }

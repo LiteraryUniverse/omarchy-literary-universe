@@ -17,9 +17,11 @@
   "capture": "Добавить заметку",
   "pending": "В ожидании",
   "unavailable": "Недоступно",
-  "snooze": "30′",
+  "snooze": "Напомнить через 30 минут",
   "start": "Начать писать",
   "messageBanner": "Новое сообщение",
   "releaseBanner": "Новая глава или обновление",
-  "noNotifications": "Нет уведомлений"
+  "noNotifications": "Нет уведомлений",
+  "taskAdd": "Добавить задачу",
+  "today": "Сегодня"
 }

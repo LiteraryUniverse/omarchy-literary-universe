@@ -17,9 +17,11 @@
   "capture": "Додати нотатку",
   "pending": "На розгляді",
   "unavailable": "Недоступно",
-  "snooze": "30′",
+  "snooze": "Нагадати через 30 хвилин",
   "start": "Почати писати",
   "messageBanner": "Нове повідомлення",
   "releaseBanner": "Новий розділ або оновлення",
-  "noNotifications": "Немає сповіщень"
+  "noNotifications": "Немає сповіщень",
+  "taskAdd": "Додати завдання",
+  "today": "Сьогодні"
 }

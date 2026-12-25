@@ -17,9 +17,11 @@
   "capture": "Lisää muistiinpano",
   "pending": "Vireillä",
   "unavailable": "Ei saatavilla",
-  "snooze": "30′",
+  "snooze": "Muistuta 30 minuutin kuluttua",
   "start": "Aloita kirjoittaminen",
   "messageBanner": "Uusi viesti",
   "releaseBanner": "Uusi luku tai päivitys",
-  "noNotifications": "Ei ilmoituksia"
+  "noNotifications": "Ei ilmoituksia",
+  "taskAdd": "Lisää tehtävä",
+  "today": "Tänään"
 }

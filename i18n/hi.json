@@ -17,9 +17,11 @@
   "capture": "नोट जोड़ें",
   "pending": "लंबित",
   "unavailable": "उपलब्ध नहीं",
-  "snooze": "30′",
+  "snooze": "30 मिनट बाद याद दिलाएँ",
   "start": "लिखना शुरू करें",
   "messageBanner": "नया संदेश",
   "releaseBanner": "नया अध्याय या अपडेट",
-  "noNotifications": "कोई सूचना नहीं"
+  "noNotifications": "कोई सूचना नहीं",
+  "taskAdd": "कार्य जोड़ें",
+  "today": "आज"
 }

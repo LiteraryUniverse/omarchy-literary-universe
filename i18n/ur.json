@@ -17,9 +17,11 @@
   "capture": "نوٹ شامل کریں",
   "pending": "زیر التوا",
   "unavailable": "دستیاب نہیں",
-  "snooze": "30′",
+  "snooze": "30 منٹ بعد یاد دلائیں",
   "start": "لکھنا شروع کریں",
   "messageBanner": "نیا پیغام",
   "releaseBanner": "نیا باب یا اپ ڈیٹ",
-  "noNotifications": "کوئی اطلاعات نہیں"
+  "noNotifications": "کوئی اطلاعات نہیں",
+  "taskAdd": "کام شامل کریں",
+  "today": "آج"
 }

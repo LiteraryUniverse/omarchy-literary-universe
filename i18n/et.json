@@ -17,9 +17,11 @@
   "capture": "Lisa märge",
   "pending": "Ootel",
   "unavailable": "Pole saadaval",
-  "snooze": "30′",
+  "snooze": "Tuleta meelde 30 minuti pärast",
   "start": "Alusta kirjutamist",
   "messageBanner": "Uus sõnum",
   "releaseBanner": "Uus peatükk või uuendus",
-  "noNotifications": "Teavitusi pole"
+  "noNotifications": "Teavitusi pole",
+  "taskAdd": "Lisa ülesanne",
+  "today": "Täna"
 }

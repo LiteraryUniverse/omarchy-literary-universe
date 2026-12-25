@@ -17,9 +17,11 @@
   "capture": "メモを追加",
   "pending": "申請中",
   "unavailable": "提供不可",
-  "snooze": "30′",
+  "snooze": "30分後に通知",
   "start": "書き始める",
   "messageBanner": "新しいメッセージ",
   "releaseBanner": "新しい章または更新",
-  "noNotifications": "通知はありません"
+  "noNotifications": "通知はありません",
+  "taskAdd": "タスクを追加",
+  "today": "今日"
 }

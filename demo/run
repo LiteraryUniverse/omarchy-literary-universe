@@ -64,10 +64,10 @@ hyprctl dispatch "hl.dsp.focus({ workspace = \"$empty\" })" >/dev/null
 omarchy-shell shell toggle "$id" '{}' >/dev/null
 for _ in $(seq 100); do grep -qx /article "$work/requests" 2>/dev/null && break; sleep 0.1; done
 grep -qx /article "$work/requests" || { echo "The panel never refreshed from the fixtures" >&2; exit 1; }
-sleep 1 # let the panel grow to fit the loaded content
+sleep 2 # let the pictures load and the panel grow to fit
 
 # The panel is a full-screen layer; it opens under the widget in the bar's right section.
 read -r monitor geometry < <(hyprctl monitors -j | jq -r '.[] | select(.focused) |
-  "\(.name) \(.x + (.width / .scale | floor) - 470),\(.y) 470x770"')
+  "\(.name) \(.x + (.width / .scale | floor) - 900),\(.y) 900x900"')
 grim -g "$geometry" "$out"
 echo "Captured $out ($monitor $geometry)"

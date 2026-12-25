@@ -36,14 +36,34 @@ test('bridge preserves ambiguous captures and isolates drafts when accounts chan
     userId='bob'
     assert.equal((await run({action:'refresh'},base)).draft,'')
     await assert.rejects(run({action:'capture',userId:'alice',text:'Keep this note'},base),/account_changed/)
+    // A panel that still shows alice keeps her note, and bob never sees it.
+    await run({action:'draft',userId:'alice',text:'Keep this longer note'},base)
+    assert.equal((await run({action:'refresh'},base)).draft,'')
     userId='alice'
-    assert.equal((await run({action:'refresh'},base)).draft,'Keep this note')
+    assert.equal((await run({action:'refresh'},base)).draft,'Keep this longer note')
     const uncertain=await run({action:'capture',userId:'alice',text:'Keep this note'},base)
     assert.equal(uncertain.pending,true)
     const retried=await run({action:'capture',userId:'alice',text:'Do not replace the pending operation'},base)
-    assert.equal(retried.draft,'')
+    // The pending note goes out unchanged, and the one typed meanwhile stays as the draft.
+    assert.equal(retried.draft,'Do not replace the pending operation')
+    assert.equal(retried.pending,false)
     assert.deepEqual(captures[0],captures[1])
     assert.equal(captures[1].text,'Keep this note')
+    // A panel that still shows an older version sends what another monitor stored, and nothing once that was sent.
+    await run({action:'draft',userId:'alice',text:'Old and longer'},base)
+    assert.equal((await run({action:'capture',userId:'alice',text:'Old',unsaved:false},base)).draft,'')
+    assert.equal(captures[2].text,'Old and longer')
+    await run({action:'capture',userId:'alice',text:'Old',unsaved:false},base)
+    assert.equal(captures.length,3)
+    await assert.rejects(run({action:'capture',userId:'alice',text:' ',unsaved:true},base),/input/)
+    // A note that could not be sent is stored, and the panel learns that. Once another monitor sent it, a retry sends
+    // nothing: not that note again, and not the draft written since.
+    failCapture=true
+    assert.equal((await run({action:'capture',userId:'alice',text:'First ',unsaved:true},base)).draft,'First')
+    assert.equal((await run({action:'capture',userId:'alice',text:'Second',unsaved:true},base)).draft,'Second')
+    assert.equal(captures.length,5)
+    assert.equal((await run({action:'capture',userId:'alice',text:'First ',unsaved:false,retry:true},base)).draft,'Second')
+    assert.equal(captures.length,5)
     // JSON escaping must not reject otherwise valid 20,000-character drafts.
     const output = await new Promise((resolve, reject) => {
       const child = spawn(process.execPath, [new URL('../src/bridge.mjs', import.meta.url).pathname], {

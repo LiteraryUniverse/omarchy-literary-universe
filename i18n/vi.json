@@ -17,9 +17,11 @@
   "capture": "Thêm ghi chú",
   "pending": "Đang chờ xử lý",
   "unavailable": "Không khả dụng",
-  "snooze": "30′",
+  "snooze": "Nhắc tôi sau 30 phút",
   "start": "Bắt đầu viết",
   "messageBanner": "Tin nhắn mới",
   "releaseBanner": "Chương mới hoặc cập nhật",
-  "noNotifications": "Không có thông báo"
+  "noNotifications": "Không có thông báo",
+  "taskAdd": "Thêm nhiệm vụ",
+  "today": "Hôm nay"
 }

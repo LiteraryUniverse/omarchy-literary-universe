@@ -17,9 +17,11 @@
   "capture": "Добавете бележка",
   "pending": "Изчакване",
   "unavailable": "Не е налично",
-  "snooze": "30′",
+  "snooze": "Напомни ми след 30 минути",
   "start": "Започнете да пишете",
   "messageBanner": "Ново съобщение",
   "releaseBanner": "Нова глава или актуализация",
-  "noNotifications": "Няма известия"
+  "noNotifications": "Няма известия",
+  "taskAdd": "Добавяне на задача",
+  "today": "Днес"
 }
