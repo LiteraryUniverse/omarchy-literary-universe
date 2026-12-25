@@ -54,7 +54,9 @@ export async function run(input, base = baseUrl(process.env.LU_COMPANION_URL)) {
     const draft = state.drafts[userId] || { id: randomUUID(), text: '' }
     if (input.action !== 'refresh' && input.userId !== userId) throw new ApiError('account_changed')
     state.userId = userId
-    if (input.action === 'capture') {
+    // A retry finishes one interrupted note. If another monitor already did, there is only the refresh left.
+    const finished = input.retry === true && input.unsaved === false && !draft.pending
+    if (input.action === 'capture' && !finished) {
       // Text not changed on this panel may be older than the draft another monitor stored, or already sent. The draft decides.
       const note = (input.unsaved === false ? draft.text : text(input.text)).trim()
       if (!draft.pending) draft.text = note
@@ -64,7 +66,7 @@ export async function run(input, base = baseUrl(process.env.LU_COMPANION_URL)) {
         draft.pending = true
         state.drafts[userId] = draft
         await writeState(dir, state)
-        try { await api('/capture', { id: draft.id, text: draft.text }) } catch (error) { return { error: error.code || 'unavailable', pending: true, retryAfter: error.retryAfter || 0 } }
+        try { await api('/capture', { id: draft.id, text: draft.text }) } catch (error) { return { error: error.code || 'unavailable', pending: true, draft: draft.text, retryAfter: error.retryAfter || 0 } }
         // That may have been another monitor's interrupted note. The one typed here is then the new draft.
         state.drafts[userId] = { id: randomUUID(), text: note === draft.text ? '' : note }
         await writeState(dir, state)

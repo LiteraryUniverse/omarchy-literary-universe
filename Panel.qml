@@ -51,7 +51,7 @@ Panel {
   function invoke(action, args) {
     var item = Object.assign({action: action, userId: snapshot.userId, language: Commons.I18n.language}, args || {})
     // Whether the note was changed here since it was last stored. If not, the helper sends what is stored now.
-    if (action === "capture") item.unsaved = dirtyDraft
+    if (action === "capture") { item.unsaved = dirtyDraft; item.retry = !!snapshot.pending }
     if (rateLimited(action)) { errorCode = "rate_limited"; keepNote(item); return }
     // Buttons stay usable during a refresh, so a second click must not repeat the action.
     if (action !== "draft" && isQueued(action, item.id || item.path)) return
@@ -95,7 +95,11 @@ Panel {
         dirtyDraft = false
       }
       else { errorCode = result.error; if (!result.pending) keepNote(current) }
-      if (result.pending) snapshot = Object.assign({}, snapshot, {pending: true})
+      if (result.pending) {
+        snapshot = Object.assign({}, snapshot, {pending: true})
+        // The helper stored that note, so it no longer counts as changed here. Text typed since still does.
+        if (editor && editor.text.trim() === result.draft) dirtyDraft = false
+      }
       if (result.retryAfter) nextRefresh = Date.now() + result.retryAfter * 1000
       return
     }
@@ -451,14 +455,14 @@ Panel {
                   horizontalAlignment: Text.AlignRight
                   Layout.fillWidth: true
                 }
-                ActionButton { id: saveCapture; text: strings.t("add"); iconText: "󰐕"; iconSize: Style.font.body; primary: ready; ready: capture.text.trim() !== "" && !root.isQueued("capture"); onClicked: { draftTimer.stop(); root.invoke("capture", {text: capture.text}) } }
+                ActionButton { id: saveCapture; text: strings.t("add"); Accessible.name: strings.t("capture"); iconText: "󰐕"; iconSize: Style.font.body; primary: ready; ready: capture.text.trim() !== "" && !root.isQueued("capture"); onClicked: { draftTimer.stop(); root.invoke("capture", {text: capture.text}) } }
               }
               SectionHeader { title: strings.t("tasks"); linkText: strings.t("open"); onClicked: root.openPath("/user/tasks") }
               RowLayout {
                 Layout.fillWidth: true
                 spacing: Style.spacing.controlGap
                 TextField { id: newTask; foreground: Commons.Color.popups.text; Layout.fillWidth: true; maximumLength: 500; placeholderText: strings.t("taskAdd"); readOnly: root.addingTask; onTextEdited: { root.taskId = ""; root.taskOwner = root.snapshot.userId || "" } onAccepted: if (addTask.ready) addTask.clicked() }
-                ActionButton { id: addTask; text: strings.t("add"); iconText: "󰐕"; iconSize: Style.font.body; primary: ready; ready: newTask.text.trim() !== "" && !root.addingTask; onClicked: root.invoke("taskAdd", {id: root.taskId || (root.taskId = "desktop-" + Date.now() + "-" + Math.random().toString(36).slice(2)), text: newTask.text}) }
+                ActionButton { id: addTask; text: strings.t("add"); Accessible.name: strings.t("taskAdd"); iconText: "󰐕"; iconSize: Style.font.body; primary: ready; ready: newTask.text.trim() !== "" && !root.addingTask; onClicked: root.invoke("taskAdd", {id: root.taskId || (root.taskId = "desktop-" + Date.now() + "-" + Math.random().toString(36).slice(2)), text: newTask.text}) }
               }
               Repeater {
                 model: (root.snapshot.tasks || []).slice(0, root.allTasks ? undefined : root.shownTasks)
