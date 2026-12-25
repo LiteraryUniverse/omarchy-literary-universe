@@ -38,10 +38,11 @@ export async function run(input, base = baseUrl(process.env.LU_COMPANION_URL)) {
     if (input.action === 'login') { await login(base); input = { ...input, action: 'refresh' } }
     if (input.action === 'logout') { await logout(base); delete state.userId; delete state.snapshot; await writeState(dir, state); return { signedIn: false } }
     if (input.action === 'draft') {
-      if (!state.userId || input.userId !== state.userId) throw new ApiError('signed_out')
-      const draft = state.drafts[state.userId] || { id: randomUUID(), text: '' }
+      // Kept for whoever wrote it, even if another monitor has switched accounts since.
+      if (typeof input.userId !== 'string' || !input.userId) throw new ApiError('signed_out')
+      const draft = state.drafts[input.userId] || { id: randomUUID(), text: '' }
       if (draft.pending) throw new ApiError('pending_capture')
-      state.drafts[state.userId] = { ...draft, text: text(input.text) }
+      state.drafts[input.userId] = { ...draft, text: text(input.text) }
       await writeState(dir, state)
       return { draftSaved: true }
     }

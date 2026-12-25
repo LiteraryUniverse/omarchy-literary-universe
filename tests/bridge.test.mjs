@@ -36,8 +36,11 @@ test('bridge preserves ambiguous captures and isolates drafts when accounts chan
     userId='bob'
     assert.equal((await run({action:'refresh'},base)).draft,'')
     await assert.rejects(run({action:'capture',userId:'alice',text:'Keep this note'},base),/account_changed/)
+    // A panel that still shows alice keeps her note, and bob never sees it.
+    await run({action:'draft',userId:'alice',text:'Keep this longer note'},base)
+    assert.equal((await run({action:'refresh'},base)).draft,'')
     userId='alice'
-    assert.equal((await run({action:'refresh'},base)).draft,'Keep this note')
+    assert.equal((await run({action:'refresh'},base)).draft,'Keep this longer note')
     const uncertain=await run({action:'capture',userId:'alice',text:'Keep this note'},base)
     assert.equal(uncertain.pending,true)
     const retried=await run({action:'capture',userId:'alice',text:'Do not replace the pending operation'},base)
