@@ -50,7 +50,7 @@ Panel {
   function rateLimited(action) { return Date.now() < nextRefresh && action !== "draft" && action !== "open" }
   function invoke(action, args) {
     var item = Object.assign({action: action, userId: snapshot.userId, language: Commons.I18n.language}, args || {})
-    // Whether the note was changed here since it was last stored as a draft.
+    // Whether the note was changed here since it was last stored. If not, the helper sends what is stored now.
     if (action === "capture") item.unsaved = dirtyDraft
     if (rateLimited(action)) { errorCode = "rate_limited"; keepNote(item); return }
     // Buttons stay usable during a refresh, so a second click must not repeat the action.
@@ -105,8 +105,6 @@ Panel {
     if (result.signedIn !== undefined) {
       var accountChanged = snapshot.userId !== result.userId
       if (accountChanged && !snapshot.pending) keepTyping()
-      // Another monitor may have changed or sent the note that is waiting here. Send what is stored now, if anything.
-      if (!accountChanged) queue = queue.map(function(q) { return q.action === "capture" && !q.unsaved ? Object.assign({}, q, {text: result.draft || ""}) : q }).filter(function(q) { return q.action !== "capture" || q.text })
       if (accountChanged || !result.signedIn) accountMenuOpen = allTasks = false
       if (result.signedIn && taskOwner && taskOwner !== result.userId) { if (panel.loadedContent) panel.loadedContent.taskEditor.text = ""; taskId = taskOwner = "" }
       snapshot = result

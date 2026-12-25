@@ -44,9 +44,18 @@ test('bridge preserves ambiguous captures and isolates drafts when accounts chan
     const uncertain=await run({action:'capture',userId:'alice',text:'Keep this note'},base)
     assert.equal(uncertain.pending,true)
     const retried=await run({action:'capture',userId:'alice',text:'Do not replace the pending operation'},base)
-    assert.equal(retried.draft,'')
+    // The pending note goes out unchanged, and the one typed meanwhile stays as the draft.
+    assert.equal(retried.draft,'Do not replace the pending operation')
+    assert.equal(retried.pending,false)
     assert.deepEqual(captures[0],captures[1])
     assert.equal(captures[1].text,'Keep this note')
+    // A panel that still shows an older version sends what another monitor stored, and nothing once that was sent.
+    await run({action:'draft',userId:'alice',text:'Old and longer'},base)
+    assert.equal((await run({action:'capture',userId:'alice',text:'Old',unsaved:false},base)).draft,'')
+    assert.equal(captures[2].text,'Old and longer')
+    await run({action:'capture',userId:'alice',text:'Old',unsaved:false},base)
+    assert.equal(captures.length,3)
+    await assert.rejects(run({action:'capture',userId:'alice',text:' ',unsaved:true},base),/input/)
     // JSON escaping must not reject otherwise valid 20,000-character drafts.
     const output = await new Promise((resolve, reject) => {
       const child = spawn(process.execPath, [new URL('../src/bridge.mjs', import.meta.url).pathname], {

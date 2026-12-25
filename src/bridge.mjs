@@ -55,14 +55,20 @@ export async function run(input, base = baseUrl(process.env.LU_COMPANION_URL)) {
     if (input.action !== 'refresh' && input.userId !== userId) throw new ApiError('account_changed')
     state.userId = userId
     if (input.action === 'capture') {
-      // Persist before sending. If the connection drops after commit, retry the same UUID/text.
-      if (!draft.pending) { draft.text = text(input.text).trim(); draft.pending = true }
-      if (!draft.text) throw new ApiError('input')
-      state.drafts[userId] = draft
-      await writeState(dir, state)
-      try { await api('/capture', { id: draft.id, text: draft.text }) } catch (error) { return { error: error.code || 'unavailable', pending: true, retryAfter: error.retryAfter || 0 } }
-      state.drafts[userId] = { id: randomUUID(), text: '' }
-      await writeState(dir, state)
+      // Text not changed on this panel may be older than the draft another monitor stored, or already sent. The draft decides.
+      const note = (input.unsaved === false ? draft.text : text(input.text)).trim()
+      if (!draft.pending) draft.text = note
+      if (!draft.text && input.unsaved !== false) throw new ApiError('input')
+      if (draft.text) {
+        // Persist before sending. If the connection drops after commit, retry the same UUID/text.
+        draft.pending = true
+        state.drafts[userId] = draft
+        await writeState(dir, state)
+        try { await api('/capture', { id: draft.id, text: draft.text }) } catch (error) { return { error: error.code || 'unavailable', pending: true, retryAfter: error.retryAfter || 0 } }
+        // That may have been another monitor's interrupted note. The one typed here is then the new draft.
+        state.drafts[userId] = { id: randomUUID(), text: note === draft.text ? '' : note }
+        await writeState(dir, state)
+      }
     } else if (input.action === 'taskAdd') {
       await api('/tasks', { action: 'add', itemId: text(input.id, 100), fields: { title: text(input.text, 500) } })
     } else if (input.action === 'taskComplete') {
